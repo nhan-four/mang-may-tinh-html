@@ -1,0 +1,2176 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô hình OSI &amp; TCP/IP — Trực quan 16:9</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --soft: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --blue: #2563eb;
+      --green: #10b981;
+      --orange: #f97316;
+      --red: #ef4444;
+      --purple: #7c3aed;
+      --amber: #f59e0b;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Full 16:9 projector-friendly layout */
+    .app {
+      width: 100%;
+      max-width: 1440px;
+      height: 100vh;
+      min-height: 640px;
+      margin: 0 auto;
+      padding: 14px 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* ==================== HEADER (1 COMPACT ROW) ==================== */
+    .header {
+      flex-shrink: 0;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 8px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+
+    .brand h1 {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .main-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--soft);
+      padding: 4px;
+      border-radius: 999px;
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 800;
+      padding: 9px 20px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .nav-btn:hover { color: var(--text); }
+    .nav-btn.active {
+      background: #ffffff;
+      color: var(--blue);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+    }
+
+    /* ==================== PANELS ==================== */
+    .panel {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 22px;
+      padding: 14px 18px;
+      box-shadow: var(--shadow);
+      gap: 12px;
+    }
+
+    .panel.active { display: flex; }
+
+    .bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .group-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Segmented Switch */
+    .seg {
+      display: inline-flex;
+      background: var(--soft);
+      padding: 4px;
+      border-radius: 14px;
+      gap: 4px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 800;
+      padding: 8px 15px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn.active {
+      background: #fff;
+      color: var(--blue);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09);
+    }
+    .seg-btn.active-red {
+      background: #fef2f2;
+      color: #dc2626;
+      box-shadow: 0 2px 8px rgba(220, 38, 38, 0.15);
+    }
+    .seg-btn.active-green {
+      background: #ecfdf5;
+      color: #059669;
+      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.15);
+    }
+
+    /* Buttons */
+    .btn {
+      border: none;
+      border-radius: 13px;
+      font-size: 14.5px;
+      font-weight: 800;
+      padding: 9px 18px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: transform 0.12s ease, background 0.16s ease, box-shadow 0.16s ease;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-blue { background: var(--blue); color: #fff; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25); }
+    .btn-blue:hover { background: #1d4ed8; }
+    .btn-green { background: var(--green); color: #fff; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25); }
+    .btn-green:hover { background: #059669; }
+    .btn-soft { background: var(--soft); color: var(--text); }
+    .btn-soft:hover { background: #e2e8f0; }
+    .btn-outline { background: #fff; color: var(--text); border: 2px solid var(--border); }
+    .btn-outline:hover { border-color: #94a3b8; }
+    .btn-outline.active { border-color: var(--blue); background: #eff6ff; color: var(--blue); }
+
+    /* Single Giant Stage Container */
+    .stage-box {
+      flex: 1;
+      min-height: 260px;
+      width: 100%;
+      border-radius: 18px;
+      background: #f8fafc;
+      border: 1.5px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 1-line Bottom Takeaway Banner */
+    .takeaway {
+      flex-shrink: 0;
+      text-align: center;
+      font-size: 17px;
+      font-weight: 800;
+      color: #0f172a;
+      background: #f1f5f9;
+      border: 1.5px solid #e2e8f0;
+      padding: 11px 18px;
+      border-radius: 14px;
+    }
+    .takeaway.good { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .takeaway.bad  { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    .takeaway.info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+
+    /* ==================== TAB 2 LAYOUT (30% / 70%) ==================== */
+    .t2-layout {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 31% 1fr;
+      gap: 18px;
+    }
+
+    .t2-left {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .layer-stack {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 7px;
+    }
+
+    .layer-item {
+      border-radius: 13px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      cursor: pointer;
+      background: var(--soft);
+      border: 2px solid transparent;
+      transition: all 0.16s ease;
+    }
+    .layer-item:hover { transform: translateX(4px); background: #e2e8f0; }
+    .layer-item.active {
+      color: #fff;
+      transform: translateX(6px);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+    }
+
+    .layer-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.92);
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .layer-title-wrap {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+    .layer-vi { font-size: 15px; font-weight: 800; }
+    .layer-en { font-size: 12px; font-weight: 600; opacity: 0.8; }
+
+    .t2-right {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .t2-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .t2-layer-heading {
+      font-size: 20px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .shopee-badge {
+      background: #fff7ed;
+      border: 1.5px solid #fdba74;
+      color: #c2410c;
+      font-size: 14px;
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+
+    /* Inside-stage floating controls */
+    .stage-float-br {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      display: none;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.94);
+      padding: 6px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
+      z-index: 5;
+    }
+    .stage-float-br.show { display: flex; }
+
+    .mini-btn {
+      border: none;
+      background: var(--soft);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 800;
+      padding: 7px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mini-btn.active { background: var(--blue); color: #fff; }
+
+    /* ==================== TAB 3 STEP PILLS ==================== */
+    .step-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .step-pill {
+      border: 1.5px solid var(--border);
+      background: var(--soft);
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 800;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .step-pill:hover { border-color: #93c5fd; color: var(--blue); }
+    .step-pill.done { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+    .step-pill.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.28);
+    }
+
+    /* ==================== MODAL: MINI BIT LAB ==================== */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+
+    .modal-card {
+      background: #fff;
+      border-radius: 22px;
+      width: 100%;
+      max-width: 780px;
+      padding: 20px 24px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .lab-grid {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .lab-puppy-box {
+      width: 228px;
+      height: 228px;
+      border-radius: 16px;
+      border: 2px solid var(--border);
+      overflow: hidden;
+      cursor: crosshair;
+      background: #f8fafc;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+
+    .lab-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-btn {
+      border: 1.5px solid var(--border);
+      background: var(--soft);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .preset-btn.active { border-color: var(--blue); background: #eff6ff; color: var(--blue); }
+
+    .dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.2);
+    }
+
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--soft);
+      padding: 10px 14px;
+      border-radius: 14px;
+    }
+
+    .swatch-box {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      border: 2.5px solid #0f172a;
+      flex-shrink: 0;
+    }
+
+    .bit-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ch-label {
+      width: 104px;
+      font-size: 13.5px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .bit-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .bit-gap { width: 8px; }
+
+    .bit-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 2px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: all 0.1s ease;
+    }
+    .bit-btn.one {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #fbbf24;
+    }
+    .bit-btn:hover { transform: scale(1.1); }
+
+    @media (max-width: 920px) {
+      .app { height: auto; min-height: 100vh; }
+      .stage-box { min-height: 340px; }
+      .t2-layout, .lab-grid { grid-template-columns: 1fr; }
+      .lab-puppy-box { margin: 0 auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- ==================== HEADER ==================== -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-badge">OSI</div>
+        <h1>Mô hình OSI &amp; TCP/IP</h1>
+      </div>
+
+      <nav class="main-nav" role="tablist">
+        <button id="nav-1" class="nav-btn active" onclick="openTab(1)">1. Vì sao cần OSI?</button>
+        <button id="nav-2" class="nav-btn" onclick="openTab(2)">2. Từng tầng làm gì?</button>
+        <button id="nav-3" class="nav-btn" onclick="openTab(3)">3. Từ Bit thành Ảnh</button>
+      </nav>
+    </header>
+
+    <!-- ==================== PHẦN 1: VÌ SAO CẦN OSI? ==================== -->
+    <section id="tab-1" class="panel active">
+      <div class="bar">
+        <div class="seg">
+          <button id="t1-btn-a" class="seg-btn active" onclick="setT1Scene('a')">1A. Quy tắc chung là gì?</button>
+          <button id="t1-btn-b" class="seg-btn" onclick="setT1Scene('b')">1B. Vì sao phải chia tầng?</button>
+        </div>
+
+        <!-- Controls for 1A -->
+        <div id="t1-ctrl-a" class="group-row">
+          <div class="seg">
+            <button id="rule-off" class="seg-btn active-red" onclick="setRuleMode(false)">🔴 Chưa có quy tắc chung</button>
+            <button id="rule-on" class="seg-btn" onclick="setRuleMode(true)">🟢 Có quy tắc chung (Chuẩn hóa)</button>
+          </div>
+          <button class="btn btn-blue" onclick="fireRuleDemo()">▶ Gửi thử bức ảnh</button>
+        </div>
+
+        <!-- Controls for 1B -->
+        <div id="t1-ctrl-b" class="group-row" style="display:none;">
+          <button id="med-cable" class="btn btn-outline active" onclick="setLegoMedium('cable')">🔌 Dây mạng</button>
+          <button id="med-wifi" class="btn btn-outline" onclick="setLegoMedium('wifi')">📶 Đổi sang Wi-Fi</button>
+          <button id="med-5g" class="btn btn-outline" onclick="setLegoMedium('5g')">📡 Đổi sang 5G</button>
+        </div>
+      </div>
+
+      <!-- Single Giant Central Stage -->
+      <div class="stage-box">
+        <canvas id="c1"></canvas>
+      </div>
+
+      <!-- 1-Line Bottom Takeaway -->
+      <div id="t1-note" class="takeaway bad">
+        Mỗi hãng tự đặt thứ tự và cách ghi riêng → Máy khác đọc bị lệch!
+      </div>
+    </section>
+
+    <!-- ==================== PHẦN 2: TỪNG TẦNG LÀM GÌ? ==================== -->
+    <section id="tab-2" class="panel">
+      <div class="t2-layout">
+        <!-- Left 30%: Model Switch + Layer Stack -->
+        <div class="t2-left">
+          <div class="seg" style="width:100%;">
+            <button id="m-tcp" class="seg-btn active" style="flex:1;" onclick="setT2Model('tcp')">TCP/IP (4 tầng)</button>
+            <button id="m-osi" class="seg-btn" style="flex:1;" onclick="setT2Model('osi')">OSI (7 tầng)</button>
+          </div>
+
+          <div id="t2-stack" class="layer-stack"></div>
+
+          <button id="t2-auto" class="btn btn-blue" style="width:100%;" onclick="toggleT2Auto()">
+            ▶ Tự động đi từ trên xuống
+          </button>
+        </div>
+
+        <!-- Right 70%: BEFORE -> ACTION -> AFTER Visual Stage -->
+        <div class="t2-right">
+          <div class="t2-head">
+            <div id="t2-heading" class="t2-layer-heading">4. Tầng Ứng dụng</div>
+            <div id="t2-shopee" class="shopee-badge">Như: Chuẩn bị món hàng</div>
+          </div>
+
+          <div class="stage-box">
+            <canvas id="c2"></canvas>
+            <!-- 3 Physical Signal Switcher Buttons (shown on L1 OSI & L1 TCP/IP) -->
+            <div id="sig-switcher" class="stage-float-br">
+              <button id="sig-wifi" class="mini-btn active" onclick="setSigType('wifi')">📶 Sóng Wi-Fi</button>
+              <button id="sig-fiber" class="mini-btn" onclick="setSigType('fiber')">💡 Ánh sáng Cáp quang</button>
+              <button id="sig-wire" class="mini-btn" onclick="setSigType('wire')">⚡ Xung điện dây cáp</button>
+            </div>
+          </div>
+
+          <div id="t2-summary" class="takeaway info">
+            Tạo dữ liệu ảnh và gắn nhãn giao thức ứng dụng.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PHẦN 3: TỪ BIT THÀNH ẢNH ==================== -->
+    <section id="tab-3" class="panel">
+      <!-- Giant 70% Full-Width HiDPI Stage -->
+      <div class="stage-box">
+        <canvas id="c3"></canvas>
+        <!-- Replay Decode button visible only in Step 6 -->
+        <div id="s6-replay-box" class="stage-float-br">
+          <button class="btn btn-green" style="padding:8px 14px;font-size:13.5px;" onclick="replayDecode()">↻ Xem lại bước giải mã</button>
+        </div>
+      </div>
+
+      <!-- 6 Numbered Step Pills -->
+      <div id="t3-steps" class="step-strip"></div>
+
+      <!-- Bottom Compact Controls -->
+      <div class="bar">
+        <div class="group-row">
+          <button class="btn btn-soft" onclick="stepT3(-1)">◀ Trước</button>
+          <button id="t3-play" class="btn btn-blue" onclick="toggleT3Play()">▶ Tự động chạy</button>
+          <button class="btn btn-soft" onclick="stepT3(1)">Tiếp ▶</button>
+        </div>
+
+        <div class="group-row">
+          <div class="seg">
+            <button id="sp-06" class="seg-btn" onclick="setSpeed(0.6, '06')">0.6x</button>
+            <button id="sp-10" class="seg-btn active" onclick="setSpeed(1.0, '10')">1x</button>
+          </div>
+          <button class="btn btn-green" onclick="openBitLab(true)">🧪 Tự tay đổi Bit 0/1</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== MODAL: TỰ TAY ĐỔI BIT 0/1 ==================== -->
+  <div id="bit-modal" class="modal-bg" onclick="if(event.target===this) openBitLab(false)">
+    <div class="modal-card">
+      <div class="bar">
+        <h2 style="font-size:18px;font-weight:900;">🧪 Tự tay đổi Bit 0/1 → Đổi màu điểm ảnh</h2>
+        <button class="btn btn-soft" style="padding:6px 12px;" onclick="openBitLab(false)">✕</button>
+      </div>
+
+      <div class="lab-grid">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <div class="lab-puppy-box">
+            <canvas id="c-lab"></canvas>
+          </div>
+          <span style="font-size:12.5px;font-weight:700;color:#64748b;">👆 Click bất kỳ ô màu nào trên ảnh</span>
+        </div>
+
+        <div class="lab-controls">
+          <div class="preset-row">
+            <button id="pr-0" class="preset-btn active" onclick="pickPreset(0)"><span class="dot" style="background:#f59e0b;"></span>Lông vàng</button>
+            <button id="pr-1" class="preset-btn" onclick="pickPreset(1)"><span class="dot" style="background:#1e293b;"></span>Mũi đen</button>
+            <button id="pr-2" class="preset-btn" onclick="pickPreset(2)"><span class="dot" style="background:#bae6fd;"></span>Nền trời</button>
+            <button id="pr-3" class="preset-btn" onclick="pickPreset(3)"><span class="dot" style="background:#f43f5e;"></span>Lưỡi hồng</button>
+          </div>
+
+          <div class="swatch-row">
+            <div id="lab-swatch" class="swatch-box"></div>
+            <div style="flex:1;">
+              <div id="lab-coord" style="font-size:14px;font-weight:800;">Điểm ảnh (Hàng 3, Cột 4)</div>
+              <div id="lab-rgb-txt" style="font-size:13px;font-weight:700;color:#475569;font-family:monospace;">RGB(245, 158, 11)</div>
+            </div>
+            <button class="btn btn-outline" style="padding:7px 12px;font-size:13px;" onclick="resetLabPixels()">↺ Khôi phục màu gốc</button>
+          </div>
+
+          <div class="bit-row">
+            <span id="lbl-r" class="ch-label" style="color:#dc2626;">Đỏ (R): 245</span>
+            <div id="bits-r" class="bit-group"></div>
+          </div>
+          <div class="bit-row">
+            <span id="lbl-g" class="ch-label" style="color:#059669;">Xanh lá (G): 158</span>
+            <div id="bits-g" class="bit-group"></div>
+          </div>
+          <div class="bit-row">
+            <span id="lbl-b" class="ch-label" style="color:#2563eb;">Xanh dương (B): 11</span>
+            <div id="bits-b" class="bit-group"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 0. SAFE POLYFILLS, 12x12 PUPPY DATA & HiDPI CANVAS UTILITIES
+    // =========================================================================
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        this.beginPath();
+        this.moveTo(x + rad, y);
+        this.arcTo(x + w, y, x + w, y + h, rad);
+        this.arcTo(x + w, y + h, x, y + h, rad);
+        this.arcTo(x, y + h, x, y, rad);
+        this.arcTo(x, y, x + w, y, rad);
+        this.closePath();
+        return this;
+      };
+    }
+
+    const PALETTE = [
+      { r: 186, g: 230, b: 253, name: 'Nền trời xanh' }, // 0
+      { r: 120, g: 53,  b: 15,  name: 'Tai nâu đậm' },   // 1
+      { r: 245, g: 158, b: 11,  name: 'Lông vàng cún' }, // 2
+      { r: 253, g: 230, b: 138, name: 'Lông mặt sáng' }, // 3
+      { r: 30,  g: 41,  b: 59,  name: 'Mắt / Mũi đen' }, // 4
+      { r: 244, g: 63,  b: 94,  name: 'Lưỡi hồng' },     // 5
+      { r: 16,  g: 185, b: 129, name: 'Vòng cổ xanh' }   // 6
+    ];
+
+    const PUPPY_12 = [
+      [0,0,0,0,0,0,0,0,0,0,0,0],
+      [0,0,1,1,0,0,0,0,1,1,0,0],
+      [0,1,1,2,2,2,2,2,2,1,1,0],
+      [0,1,2,2,3,3,3,3,2,2,1,0],
+      [0,1,2,3,4,3,3,4,3,2,1,0],
+      [0,1,2,3,3,3,3,3,3,2,1,0],
+      [0,0,2,3,3,4,4,3,3,2,0,0],
+      [0,0,0,2,3,3,3,3,2,0,0,0],
+      [0,0,0,2,3,5,5,3,2,0,0,0],
+      [0,0,0,6,6,6,6,6,6,0,0,0],
+      [0,0,2,2,3,3,3,3,2,2,0,0],
+      [0,0,2,2,2,2,2,2,2,2,0,0]
+    ];
+
+    function rgbStr(o) { return `rgb(${o.r},${o.g},${o.b})`; }
+
+    // Custom live pixel grid (editable via Bit Lab!)
+    let customPixels = [];
+    function initCustomPixels() {
+      customPixels = PUPPY_12.map(row => row.map(idx => ({ ...PALETTE[idx] })));
+    }
+    initCustomPixels();
+
+    // HiDPI Resize helper + ResizeObserver
+    const canvases = {};
+    function registerHiDPI(id) {
+      const el = document.getElementById(id);
+      const state = { el, c: null, w: 0, h: 0 };
+      const update = () => {
+        const rect = el.parentElement.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        el.width = Math.round(rect.width * dpr);
+        el.height = Math.round(rect.height * dpr);
+        const ctx = el.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        state.c = ctx;
+        state.w = rect.width;
+        state.h = rect.height;
+      };
+      update();
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(update).observe(el.parentElement);
+      }
+      window.addEventListener('resize', update);
+      canvases[id] = state;
+      return state;
+    }
+
+    function rr(c, x, y, w, h, r, fill, stroke, lw = 2) {
+      c.beginPath();
+      c.roundRect(x, y, w, h, r);
+      if (fill) { c.fillStyle = fill; c.fill(); }
+      if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
+    }
+
+    // Draw full or sliced 12x12 puppy
+    function drawPuppy12(c, x, y, size, opts = {}) {
+      const {
+        rowStart = 0,
+        rowEnd = 12,
+        gap = 0,
+        revealCount = 144, // 0..144 cell-by-cell reveal
+        showBits = false,
+        time = 0,
+        gridLine = false,
+        useCustom = false,
+        selectedCell = null
+      } = opts;
+      const cell = size / 12;
+
+      for (let r = rowStart; r < rowEnd; r++) {
+        let dy = 0;
+        if (gap > 0) {
+          if (r >= 4) dy += gap;
+          if (r >= 8) dy += gap;
+        }
+        for (let col = 0; col < 12; col++) {
+          const idx = r * 12 + col;
+          const px = x + col * cell;
+          const py = y + (r - rowStart) * cell + dy;
+
+          if (idx < revealCount) {
+            const pObj = useCustom ? customPixels[r][col] : PALETTE[PUPPY_12[r][col]];
+            c.fillStyle = rgbStr(pObj);
+            c.fillRect(px, py, cell + 0.5, cell + 0.5);
+          } else if (showBits && idx < revealCount + 12) {
+            c.fillStyle = '#0f172a';
+            c.fillRect(px, py, cell - 0.5, cell - 0.5);
+            c.fillStyle = ((idx + Math.floor(time * 16)) % 2 === 0) ? '#38bdf8' : '#fbbf24';
+            c.font = `bold ${Math.max(8, Math.floor(cell * 0.62))}px monospace`;
+            c.textAlign = 'center';
+            c.fillText(((r * 7 + col * 3) % 2) ? '1' : '0', px + cell / 2, py + cell * 0.72);
+          } else {
+            c.fillStyle = '#e2e8f0';
+            c.fillRect(px, py, cell - 1, cell - 1);
+          }
+
+          if (gridLine) {
+            c.strokeStyle = 'rgba(15,23,42,0.12)';
+            c.lineWidth = 1;
+            c.strokeRect(px, py, cell, cell);
+          }
+        }
+      }
+
+      if (selectedCell) {
+        const sx = x + selectedCell.c * cell;
+        const sy = y + selectedCell.r * cell;
+        c.strokeStyle = '#ef4444';
+        c.lineWidth = 3;
+        c.strokeRect(sx + 1, sy + 1, cell - 2, cell - 2);
+      }
+      c.textAlign = 'left';
+    }
+
+    function drawStaticNoise(c, x, y, size, time) {
+      const cell = size / 10;
+      const cols = ['#ef4444', '#1e293b', '#94a3b8', '#f59e0b', '#cbd5e1'];
+      for (let r = 0; r < 10; r++) {
+        for (let col = 0; col < 10; col++) {
+          const n = Math.floor(Math.abs(Math.sin(r * 13.7 + col * 7.3 + Math.floor(time * 12))) * cols.length);
+          c.fillStyle = cols[n % cols.length];
+          c.fillRect(x + col * cell, y + r * cell, cell, cell);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 1. TAB NAVIGATION
+    // =========================================================================
+    let activeTab = 1;
+    function openTab(t) {
+      activeTab = t;
+      for (let i = 1; i <= 3; i++) {
+        document.getElementById('tab-' + i).classList.toggle('active', i === t);
+        document.getElementById('nav-' + i).classList.toggle('active', i === t);
+      }
+      if (t === 3) updateStep6ReplayBtn();
+    }
+
+    // =========================================================================
+    // 2. PHẦN 1: VÌ SAO CẦN OSI? (1A: QUY TẮC CHUNG & 1B: CHIA TẦNG)
+    // =========================================================================
+    let t1Scene = 'a';   // 'a' | 'b'
+    let hasRule = false; // false = Chưa có, true = Có quy tắc chung
+    let ruleAnim = { state: 'idle', t: 0 }; // idle | fly | docked
+
+    let legoMedium = 'cable'; // cable | wifi | 5g
+    let legoSwapT = 1;
+    let legoShake = 0;
+    let legoPacketY = 0;
+
+    function setT1Scene(sc) {
+      t1Scene = sc;
+      document.getElementById('t1-btn-a').classList.toggle('active', sc === 'a');
+      document.getElementById('t1-btn-b').classList.toggle('active', sc === 'b');
+      document.getElementById('t1-ctrl-a').style.display = sc === 'a' ? 'flex' : 'none';
+      document.getElementById('t1-ctrl-b').style.display = sc === 'b' ? 'flex' : 'none';
+      updateT1Note();
+    }
+
+    function setRuleMode(on) {
+      hasRule = on;
+      document.getElementById('rule-off').className = 'seg-btn ' + (!on ? 'active-red' : '');
+      document.getElementById('rule-on').className  = 'seg-btn ' + (on ? 'active-green' : '');
+      ruleAnim = { state: 'idle', t: 0 };
+      updateT1Note();
+    }
+
+    function fireRuleDemo() {
+      ruleAnim = { state: 'fly', t: 0 };
+    }
+
+    function setLegoMedium(med) {
+      legoMedium = med;
+      ['cable', 'wifi', '5g'].forEach(k => {
+        document.getElementById('med-' + k).classList.toggle('active', k === med);
+      });
+      legoSwapT = 0;
+      legoShake = (med === 'cable') ? 0 : 1;
+      updateT1Note();
+    }
+
+    function updateT1Note() {
+      const el = document.getElementById('t1-note');
+      if (t1Scene === 'a') {
+        if (!hasRule) {
+          el.className = 'takeaway bad';
+          el.textContent = 'Mỗi hãng tự đặt thứ tự và cách ghi riêng → Máy khác đọc bị lệch!';
+        } else {
+          el.className = 'takeaway good';
+          el.textContent = 'Cùng 1 khuôn quy tắc chung → Máy hãng nào cũng đọc hiểu ngay!';
+        }
+      } else {
+        el.className = 'takeaway info';
+        el.textContent = 'Chia tầng độc lập → Đổi Wi-Fi hay 5G không cần sửa ứng dụng!';
+      }
+    }
+
+    function draw3SlotBar(c, x, y, w, h, slots, alpha = 1) {
+      c.save();
+      c.globalAlpha = alpha;
+      const sw = (w - 12) / 3;
+      slots.forEach((s, i) => {
+        const sx = x + i * (sw + 6);
+        rr(c, sx, y, sw, h, 10, s.fill, s.stroke || '#fff', 2.5);
+        c.fillStyle = s.textCol || '#fff';
+        c.font = 'bold 13px sans-serif';
+        c.textAlign = 'center';
+        c.fillText(s.label, sx + sw / 2, y + h / 2 + 5);
+      });
+      c.restore();
+      c.textAlign = 'left';
+    }
+
+    function drawTab1(dt, time) {
+      if (activeTab !== 1) return;
+      const st = canvases['c1'];
+      if (!st || !st.c) return;
+      const { c, w, h } = st;
+      c.clearRect(0, 0, w, h);
+
+      if (t1Scene === 'a') {
+        // ---- SITUATION 1A: WHAT IS A COMMON PROTOCOL? ----
+        const lx = Math.max(105, w * 0.13);
+        const rx = Math.min(w - 105, w * 0.87);
+        const midX = w * 0.5;
+        const cy = h * 0.52;
+
+        // Top Center: Common Protocol Banner when enabled
+        if (hasRule) {
+          rr(c, midX - 155, 16, 310, 42, 21, '#ecfdf5', '#10b981', 2.5);
+          c.fillStyle = '#047857';
+          c.font = 'bold 15px sans-serif';
+          c.textAlign = 'center';
+          c.fillText('📜 BẢN QUY TẮC CHUNG (CHUẨN HÓA)', midX, 42);
+        } else {
+          rr(c, midX - 165, 16, 330, 42, 21, '#fef2f2', '#fca5a5', 2);
+          c.fillStyle = '#b91c1c';
+          c.font = 'bold 15px sans-serif';
+          c.textAlign = 'center';
+          c.fillText('⚠️ KHÔNG CÓ QUY TẮC CHUNG', midX, 42);
+        }
+
+        // Connection pipe between Laptop A & Phone B
+        c.strokeStyle = hasRule ? '#34d399' : '#cbd5e1';
+        c.lineWidth = 6;
+        c.setLineDash(hasRule ? [] : [10, 8]);
+        c.beginPath();
+        c.moveTo(lx + 80, cy);
+        c.lineTo(rx - 80, cy);
+        c.stroke();
+        c.setLineDash([]);
+
+        // LEFT: Laptop Brand A
+        rr(c, lx - 80, cy - 92, 160, 184, 20, '#ffffff', '#3b82f6', 3);
+        drawPuppy12(c, lx - 48, cy - 68, 96);
+        c.fillStyle = '#0f172a';
+        c.font = 'bold 15px sans-serif';
+        c.textAlign = 'center';
+        c.fillText('💻 Laptop Hãng A', lx, cy + 56);
+        c.fillStyle = '#64748b';
+        c.font = 'bold 12px sans-serif';
+        c.fillText(hasRule ? 'Đóng gói theo chuẩn' : 'Kiểu riêng Hãng A', lx, cy + 76);
+
+        // RIGHT: Phone Brand B
+        const isMismatchDocked = (!hasRule && ruleAnim.state === 'docked');
+        const isMatchDocked = (hasRule && ruleAnim.state === 'docked');
+        const shakeX = (isMismatchDocked && ruleAnim.t < 0.7) ? Math.sin(time * 65) * 6 : 0;
+
+        rr(c, rx - 80 + shakeX, cy - 92, 160, 184, 24, '#ffffff', isMatchDocked ? '#10b981' : (isMismatchDocked ? '#ef4444' : '#7c3aed'), 3);
+        if (isMatchDocked) {
+          drawPuppy12(c, rx - 48, cy - 68, 96);
+        } else if (isMismatchDocked) {
+          drawStaticNoise(c, rx - 48 + shakeX, cy - 68, 96, time);
+        } else {
+          rr(c, rx - 48, cy - 68, 96, 96, 12, '#f1f5f9', '#cbd5e1', 1.5);
+          c.fillStyle = '#94a3b8';
+          c.font = 'bold 30px sans-serif';
+          c.fillText('📱', rx, cy - 10);
+        }
+        c.fillStyle = '#0f172a';
+        c.font = 'bold 15px sans-serif';
+        c.fillText('📱 Điện thoại Hãng B', rx + shakeX, cy + 56);
+        c.fillStyle = isMatchDocked ? '#059669' : (isMismatchDocked ? '#dc2626' : '#64748b');
+        c.font = 'bold 12.5px sans-serif';
+        c.fillText(
+          isMatchDocked ? '✔ Ảnh rõ nét!' : (isMismatchDocked ? '❌ Vỡ ảnh / Lỗi!' : (hasRule ? 'Đọc theo chuẩn' : 'Kiểu riêng Hãng B')),
+          rx + shakeX, cy + 76
+        );
+
+        // CENTER ZOOMED READING TEMPLATE AREA
+        const barW = Math.min(440, w * 0.44);
+        const barH = 48;
+        const tmplX = midX - barW / 2;
+        const tmplY = cy + 28;
+
+        // Define Brand A outgoing bar vs Brand B reading mold
+        const senderSlots = hasRule
+          ? [
+              { label: '1. Địa chỉ', fill: '#f97316' },
+              { label: '2. Loại: Ảnh', fill: '#3b82f6' },
+              { label: '3. Dữ liệu', fill: '#10b981' }
+            ]
+          : [
+              { label: '🐶 Ảnh chú cún', fill: '#10b981' },
+              { label: 'Mã riêng #A9', fill: '#7c3aed' },
+              { label: 'Tên người nhận', fill: '#f97316' }
+            ];
+
+        const receiverMold = hasRule
+          ? [
+              { label: '1. Địa chỉ', fill: '#fff7ed', stroke: '#f97316', textCol: '#c2410c' },
+              { label: '2. Loại: Ảnh', fill: '#eff6ff', stroke: '#3b82f6', textCol: '#1d4ed8' },
+              { label: '3. Dữ liệu', fill: '#ecfdf5', stroke: '#10b981', textCol: '#047857' }
+            ]
+          : [
+              { label: 'Địa chỉ ở đầu', fill: '#fff7ed', stroke: '#f97316', textCol: '#c2410c' },
+              { label: 'Loại file', fill: '#eff6ff', stroke: '#3b82f6', textCol: '#1d4ed8' },
+              { label: 'Dữ liệu ảnh', fill: '#ecfdf5', stroke: '#10b981', textCol: '#047857' }
+            ];
+
+        // Mold backdrop box
+        rr(c, tmplX - 14, tmplY - 30, barW + 28, barH + 54, 16, '#ffffff', isMatchDocked ? '#10b981' : (isMismatchDocked ? '#ef4444' : '#94a3b8'), isMatchDocked || isMismatchDocked ? 3 : 2);
+        c.fillStyle = '#334155';
+        c.font = 'bold 13px sans-serif';
+        c.textAlign = 'center';
+        c.fillText(hasRule ? 'Khuôn đọc chung (Điện thoại B)' : 'Khuôn đọc của Hãng B (Mong đợi thứ tự này)', midX, tmplY - 10);
+        draw3SlotBar(c, tmplX, tmplY, barW, barH, receiverMold);
+
+        // Animate flying packet bar from above-left into the mold
+        if (ruleAnim.state === 'fly') {
+          ruleAnim.t += dt * 1.1;
+          if (ruleAnim.t >= 1) {
+            ruleAnim.state = 'docked';
+            ruleAnim.t = 0;
+          }
+        } else if (ruleAnim.state === 'docked') {
+          ruleAnim.t += dt;
+        }
+
+        const startX = lx + 20;
+        const startY = cy - 92;
+        let curX = startX, curY = startY;
+        if (ruleAnim.state === 'idle') {
+          curX = midX - barW / 2;
+          curY = cy - 86;
+          c.fillStyle = '#475569';
+          c.font = 'bold 12.5px sans-serif';
+          c.textAlign = 'center';
+          c.fillText(hasRule ? 'Gói tin từ Laptop A (Chuẩn chung)' : 'Gói tin từ Laptop A (Thứ tự riêng Hãng A)', midX, curY - 10);
+          draw3SlotBar(c, curX, curY, barW, barH, senderSlots);
+        } else if (ruleAnim.state === 'fly') {
+          const e = 1 - Math.pow(1 - ruleAnim.t, 3);
+          curX = (lx - 20) + (tmplX - (lx - 20)) * e;
+          curY = (cy - 92) + ((tmplY - 18) - (cy - 92)) * e;
+          draw3SlotBar(c, curX, curY, barW, barH, senderSlots);
+        } else if (ruleAnim.state === 'docked') {
+          if (hasRule) {
+            // Perfect Snap-fit!
+            draw3SlotBar(c, tmplX, tmplY, barW, barH, senderSlots);
+            const sw = (barW - 12) / 3;
+            for (let i = 0; i < 3; i++) {
+              const cx = tmplX + i * (sw + 6) + sw / 2;
+              rr(c, cx - 22, tmplY - 34, 44, 24, 12, '#10b981', '#fff', 2);
+              c.fillStyle = '#fff';
+              c.font = 'bold 13px sans-serif';
+              c.textAlign = 'center';
+              c.fillText('✔ Khớp', cx, tmplY - 17);
+            }
+          } else {
+            // Misaligned + Red Lightning + Callouts
+            const jitter = ruleAnim.t < 0.8 ? Math.sin(time * 55) * 6 : 0;
+            const dockY = tmplY - 56;
+            draw3SlotBar(c, tmplX + jitter, dockY, barW, barH, senderSlots);
+
+            const sw = (barW - 12) / 3;
+            const errs = ['❌ Đọc nhầm ảnh thành địa chỉ!', '❌ Không hiểu mã #A9!', '❌ Sai vị trí tên!'];
+            for (let i = 0; i < 3; i++) {
+              const cx = tmplX + i * (sw + 6) + sw / 2;
+              // Red lightning zigzag between top bar and mold
+              c.strokeStyle = '#ef4444';
+              c.lineWidth = 3;
+              c.beginPath();
+              c.moveTo(cx, dockY + barH);
+              c.lineTo(cx - 7, dockY + barH + 14);
+              c.lineTo(cx + 7, dockY + barH + 22);
+              c.lineTo(cx, tmplY);
+              c.stroke();
+
+              // Error callout pill below mold
+              c.fillStyle = '#dc2626';
+              c.font = 'bold 11.5px sans-serif';
+              c.textAlign = 'center';
+              c.fillText(errs[i], cx, tmplY + barH + 18);
+            }
+          }
+        }
+        c.textAlign = 'left';
+      } else {
+        // ---- SITUATION 1B: MONOLITHIC BLOCK VS LEGO LAYERS ----
+        if (legoSwapT < 1) legoSwapT = Math.min(1, legoSwapT + dt * 2.1);
+        if (legoShake > 0) legoShake = Math.max(0, legoShake - dt * 1.8);
+        legoPacketY = (legoPacketY + dt * 95) % 245;
+
+        const isChanged = legoMedium !== 'cable';
+        const medTxt = legoMedium === 'cable' ? '🔌 Đường truyền: Dây mạng' : (legoMedium === 'wifi' ? '📶 Đường truyền: Wi-Fi' : '📡 Đường truyền: 5G');
+        const medCol = legoMedium === 'cable' ? '#2563eb' : (legoMedium === 'wifi' ? '#0ea5e9' : '#7c3aed');
+
+        const leftCx = w * 0.27;
+        const rightCx = w * 0.73;
+        const topY = Math.max(58, h * 0.16);
+        const blockW = Math.min(320, w * 0.34);
+
+        // Divider line
+        c.strokeStyle = '#e2e8f0';
+        c.lineWidth = 2;
+        c.setLineDash([8, 8]);
+        c.beginPath();
+        c.moveTo(w * 0.5, 22);
+        c.lineTo(w * 0.5, h - 22);
+        c.stroke();
+        c.setLineDash([]);
+
+        // ---- LEFT: MONOLITHIC CAST BLOCK ----
+        c.fillStyle = '#334155';
+        c.font = 'bold 17px sans-serif';
+        c.textAlign = 'center';
+        c.fillText('Chưa chia tầng (Dính 1 cục)', leftCx, topY - 18);
+
+        const sx = isChanged ? Math.sin(time * 60) * 8 * legoShake : 0;
+        const bx = leftCx - blockW / 2 + sx;
+        const blockH = 236;
+        rr(c, bx, topY, blockW, blockH, 18, isChanged ? '#fef2f2' : '#cbd5e1', isChanged ? '#ef4444' : '#475569', 3.5);
+
+        // Rivets / Bolts on 4 corners + sides (welded shut)
+        const rivetColor = isChanged ? '#dc2626' : '#475569';
+        [
+          [bx + 14, topY + 14], [bx + blockW - 14, topY + 14],
+          [bx + 14, topY + blockH / 2], [bx + blockW - 14, topY + blockH / 2],
+          [bx + 14, topY + blockH - 14], [bx + blockW - 14, topY + blockH - 14]
+        ].forEach(([rxp, ryp]) => {
+          c.fillStyle = rivetColor;
+          c.beginPath(); c.arc(rxp, ryp, 5, 0, Math.PI * 2); c.fill();
+        });
+
+        // Text welded together inside
+        c.fillStyle = isChanged ? '#991b1b' : '#0f172a';
+        c.font = 'bold 16px sans-serif';
+        c.fillText((isChanged ? '❌ ' : '🖼️ ') + 'App Gửi ảnh', leftCx + sx, topY + 52);
+        c.fillText('+ Chia gói + Địa chỉ', leftCx + sx, topY + 116);
+        c.fillText('+ ' + (legoMedium === 'cable' ? '🔌 Dây mạng' : (legoMedium === 'wifi' ? '📶 Wi-Fi' : '📡 5G')), leftCx + sx, topY + 180);
+
+        if (isChanged) {
+          // Dramatic Red Cracks across whole block
+          c.strokeStyle = '#ef4444';
+          c.lineWidth = 4;
+          c.beginPath();
+          c.moveTo(bx + blockW * 0.35, topY);
+          c.lineTo(bx + blockW * 0.55, topY + 75);
+          c.lineTo(bx + blockW * 0.38, topY + 150);
+          c.lineTo(bx + blockW * 0.62, topY + blockH);
+          c.moveTo(bx + blockW * 0.55, topY + 75);
+          c.lineTo(bx + blockW * 0.85, topY + 110);
+          c.stroke();
+
+          rr(c, leftCx - blockW / 2, topY + blockH + 16, blockW, 40, 12, '#fef2f2', '#ef4444', 2);
+          c.fillStyle = '#b91c1c';
+          c.font = 'bold 14px sans-serif';
+          c.fillText('❌ Hỏng cả App — phải viết lại từ đầu!', leftCx, topY + blockH + 41);
+        }
+
+        // ---- RIGHT: LEGO LAYERS ----
+        c.fillStyle = '#0f172a';
+        c.font = 'bold 17px sans-serif';
+        c.fillText('Đã chia tầng (Xếp như Lego)', rightCx, topY - 18);
+
+        const legoTop3 = [
+          { label: '🖼️ App Gửi ảnh', col: '#7c3aed' },
+          { label: '✂️ Chia gói', col: '#10b981' },
+          { label: '📍 Địa chỉ IP', col: '#f59e0b' }
+        ];
+        const lH = 50;
+        const lGap = 12;
+
+        legoTop3.forEach((l, i) => {
+          const ly = topY + i * (lH + lGap);
+          // Lego interlocking studs on top
+          c.fillStyle = l.col;
+          rr(c, rightCx - 70, ly - 7, 36, 10, 4, l.col);
+          rr(c, rightCx + 34, ly - 7, 36, 10, 4, l.col);
+          rr(c, rightCx - blockW / 2, ly, blockW, lH, 12, l.col, '#ffffff', 2.5);
+          c.fillStyle = '#ffffff';
+          c.font = 'bold 15.5px sans-serif';
+          c.fillText(l.label, rightCx, ly + 31);
+        });
+
+        // Bottom Swappable Lego Module
+        const ease = 1 - Math.pow(1 - legoSwapT, 3);
+        const slideX = (1 - ease) * 180;
+        const botY = topY + 3 * (lH + lGap);
+        rr(c, rightCx - 70 + slideX, botY - 7, 36, 10, 4, medCol);
+        rr(c, rightCx + 34 + slideX, botY - 7, 36, 10, 4, medCol);
+        rr(c, rightCx - blockW / 2 + slideX, botY, blockW, lH, 12, medCol, isChanged && legoSwapT > 0.9 ? '#10b981' : '#fff', 3);
+        c.fillStyle = '#ffffff';
+        c.font = 'bold 15px sans-serif';
+        c.fillText(medTxt, rightCx + slideX, botY + 31);
+
+        // Smooth flowing photo packet running along the right side of Lego stack
+        const pktX = rightCx + blockW / 2 + 24;
+        const pktY = topY + legoPacketY;
+        c.strokeStyle = '#10b981';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(pktX, topY + 10);
+        c.lineTo(pktX, topY + blockH);
+        c.stroke();
+        rr(c, pktX - 18, pktY - 14, 36, 28, 8, '#10b981', '#fff', 2);
+        c.fillStyle = '#fff';
+        c.font = 'bold 14px sans-serif';
+        c.fillText('🐶', pktX, pktY + 5);
+
+        if (isChanged && legoSwapT > 0.85) {
+          rr(c, rightCx - blockW / 2, topY + blockH + 16, blockW, 40, 12, '#ecfdf5', '#10b981', 2);
+          c.fillStyle = '#047857';
+          c.font = 'bold 14px sans-serif';
+          c.fillText('✔ Khớp "tách"! 3 tầng trên giữ nguyên vẹn', rightCx, topY + blockH + 41);
+        }
+        c.textAlign = 'left';
+      }
+    }
+
+    // =========================================================================
+    // 3. PHẦN 2: TỪNG TẦNG LÀM GÌ? (BEFORE -> ACTION -> AFTER)
+    // =========================================================================
+    const LAYERS = {
+      tcp: [
+        { num: 4, vi: 'Ứng dụng', en: 'Application', color: '#7c3aed', type: 'app', tcpNote: 'Gom L7 + L6 + L5 của OSI', shopee: 'Như: Đặt đơn & chuẩn bị hàng', summary: 'Tạo dữ liệu ảnh và gắn nhãn ứng dụng HTTP.' },
+        { num: 3, vi: 'Vận chuyển', en: 'Transport', color: '#10b981', type: 'trans', shopee: 'Như: Chia 3 thùng đánh số 1-2-3', summary: 'Cắt ảnh lớn thành 3 mảnh rời có số thứ tự.' },
+        { num: 2, vi: 'Mạng', en: 'Internet', color: '#f59e0b', type: 'net', shopee: 'Như: Dán địa chỉ lên thùng hàng', summary: 'Dán tem địa chỉ IP máy gửi và máy nhận.' },
+        { num: 1, vi: 'Truy nhập mạng', en: 'Network Access', color: '#ef4444', type: 'phy', shopee: 'Như: Xếp lên xe chạy ngoài đường', summary: 'Đổi gói tin thành bit 0/1 và phát tín hiệu vật lý.' }
+      ],
+      osi: [
+        { num: 7, vi: 'Ứng dụng', en: 'Application', color: '#7c3aed', type: 'app', shopee: 'Như: Chọn món hàng trên App', summary: 'Tạo dữ liệu ảnh và gắn nhãn giao thức HTTP.' },
+        { num: 6, vi: 'Trình diễn', en: 'Presentation', color: '#3b82f6', type: 'pres', shopee: 'Như: Bọc chống sốc & niêm phong', summary: 'Nén ảnh cho nhẹ và mã hóa bảo mật.' },
+        { num: 5, vi: 'Phiên', en: 'Session', color: '#0ea5e9', type: 'sess', shopee: 'Như: Mở mã giao dịch #102', summary: 'Mở đường ống phiên kết nối giữa 2 máy.' },
+        { num: 4, vi: 'Vận chuyển', en: 'Transport', color: '#10b981', type: 'trans', shopee: 'Như: Chia 3 thùng đánh số 1-2-3', summary: 'Cắt khối dữ liệu thành 3 mảnh đánh số #1, #2, #3.' },
+        { num: 3, vi: 'Mạng', en: 'Network', color: '#f59e0b', type: 'net', shopee: 'Như: Dán địa chỉ lên thùng hàng', summary: 'Dán tem địa chỉ IP gửi và IP nhận.' },
+        { num: 2, vi: 'Liên kết dữ liệu', en: 'Data Link', color: '#f97316', type: 'link', shopee: 'Như: Bọc khung kiểm hàng từng chặng', summary: 'Đóng khung MAC kế tiếp và mã kiểm lỗi FCS.' },
+        { num: 1, vi: 'Vật lý', en: 'Physical', color: '#ef4444', type: 'phy', shopee: 'Như: Chạy xe thực tế trên đường', summary: 'Biến chuỗi bit 0/1 thành sóng, ánh sáng hoặc xung điện.' }
+      ]
+    };
+
+    let t2Model = 'tcp';
+    let t2Idx = 0;
+    let t2Auto = false;
+    let t2Timer = 0;
+    let t2LoopT = 0;
+    let sigType = 'wifi'; // wifi | fiber | wire
+
+    function setT2Model(m) {
+      t2Model = m;
+      t2Idx = 0;
+      t2Auto = false;
+      t2LoopT = 0;
+      document.getElementById('m-tcp').classList.toggle('active', m === 'tcp');
+      document.getElementById('m-osi').classList.toggle('active', m === 'osi');
+      document.getElementById('t2-auto').textContent = '▶ Tự động đi từ trên xuống';
+      renderT2UI();
+    }
+
+    function selectLayer(i) {
+      t2Idx = i;
+      t2LoopT = 0;
+      renderT2UI();
+    }
+
+    function toggleT2Auto() {
+      t2Auto = !t2Auto;
+      t2Timer = 0;
+      if (t2Auto) { t2Idx = 0; t2LoopT = 0; renderT2UI(); }
+      document.getElementById('t2-auto').textContent = t2Auto ? '⏸ Dừng tự động' : '▶ Tự động đi từ trên xuống';
+    }
+
+    function setSigType(s) {
+      sigType = s;
+      ['wifi', 'fiber', 'wire'].forEach(k => {
+        document.getElementById('sig-' + k).classList.toggle('active', k === s);
+      });
+    }
+
+    function renderT2UI() {
+      const list = LAYERS[t2Model];
+      const stack = document.getElementById('t2-stack');
+      stack.innerHTML = list.map((l, i) => {
+        const act = i === t2Idx;
+        return `
+          <div class="layer-item ${act ? 'active' : ''}"
+               style="${act ? `background:${l.color};` : `border-left:5px solid ${l.color};`}"
+               onclick="selectLayer(${i})">
+            <div class="layer-num">${l.num}</div>
+            <div class="layer-title-wrap">
+              <span class="layer-vi">${l.vi}</span>
+              <span class="layer-en">${l.en}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const cur = list[t2Idx];
+      document.getElementById('t2-heading').innerHTML = `<span style="color:${cur.color};">Tầng ${cur.num}:</span> ${cur.vi}`;
+      document.getElementById('t2-shopee').textContent = cur.shopee;
+      document.getElementById('t2-summary').textContent = cur.summary;
+      document.getElementById('sig-switcher').classList.toggle('show', cur.type === 'phy');
+    }
+
+    function drawTab2(dt, time) {
+      if (activeTab !== 2) return;
+      const st = canvases['c2'];
+      if (!st || !st.c) return;
+
+      t2LoopT = (t2LoopT + dt * 0.42) % 1;
+      if (t2Auto) {
+        t2Timer += dt;
+        if (t2Timer > 2.8) {
+          t2Timer = 0;
+          const list = LAYERS[t2Model];
+          if (t2Idx < list.length - 1) {
+            t2Idx++;
+            t2LoopT = 0;
+            renderT2UI();
+          } else {
+            t2Auto = false;
+            document.getElementById('t2-auto').textContent = '▶ Tự động đi từ trên xuống';
+          }
+        }
+      }
+
+      const { c, w, h } = st;
+      c.clearRect(0, 0, w, h);
+
+      const cur = LAYERS[t2Model][t2Idx];
+      const lx = w * 0.19;
+      const mx = w * 0.50;
+      const rx = w * 0.81;
+      const cy = h * 0.54;
+
+      // 3 Clear Column Headers
+      c.textAlign = 'center';
+      c.font = 'bold 13px sans-serif';
+      c.fillStyle = '#64748b';
+      c.fillText('ĐẦU VÀO (TRƯỚC)', lx, 32);
+      c.fillStyle = cur.color;
+      c.fillText('BIẾN ĐỔI Ở TẦNG NÀY', mx, 32);
+      c.fillStyle = '#0f172a';
+      c.fillText('ĐẦU RA (SAU)', rx, 32);
+
+      // Subtle connecting arrows
+      const drawArrow = (x1, x2) => {
+        c.strokeStyle = '#cbd5e1';
+        c.lineWidth = 3.5;
+        c.beginPath(); c.moveTo(x1, cy); c.lineTo(x2 - 8, cy); c.stroke();
+        c.fillStyle = '#cbd5e1';
+        c.beginPath(); c.moveTo(x2, cy); c.lineTo(x2 - 11, cy - 7); c.lineTo(x2 - 11, cy + 7); c.closePath(); c.fill();
+      };
+      drawArrow(lx + 84, mx - 88);
+      drawArrow(mx + 88, rx - 94);
+
+      // TCP/IP L4 combined badge
+      if (cur.tcpNote) {
+        rr(c, mx - 108, 44, 216, 26, 13, '#f3e8ff', '#c084fc', 1.5);
+        c.fillStyle = '#6b21a8';
+        c.font = 'bold 12px sans-serif';
+        c.fillText('✨ ' + cur.tcpNote, mx, 61);
+      }
+
+      const p = t2LoopT; // 0..1 smooth cycle
+
+      if (cur.type === 'app') {
+        // BEFORE: Puppy photo
+        rr(c, lx - 66, cy - 66, 132, 132, 16, '#fff', '#cbd5e1', 2);
+        drawPuppy12(c, lx - 44, cy - 52, 88);
+        c.fillStyle = '#475569'; c.font = 'bold 13px sans-serif'; c.fillText('Ảnh gốc', lx, cy + 54);
+
+        // ACTION: Label sliding down to attach
+        rr(c, mx - 76, cy - 58, 152, 116, 16, '#f5f3ff', cur.color, 2);
+        const dropY = cy - 46 + Math.min(1, p * 1.8) * 32;
+        rr(c, mx - 58, dropY, 116, 28, 8, cur.color, '#fff', 2);
+        c.fillStyle = '#fff'; c.font = 'bold 12.5px sans-serif'; c.fillText('🏷️ Gắn nhãn HTTP', mx, dropY + 18);
+        drawPuppy12(c, mx - 24, cy + 8, 48);
+
+        // AFTER: [HTTP | anh_cun.jpg]
+        rr(c, rx - 94, cy - 38, 188, 76, 16, '#fff', cur.color, 3);
+        rr(c, rx - 86, cy - 28, 66, 56, 10, cur.color);
+        c.fillStyle = '#fff'; c.font = 'bold 14px sans-serif'; c.fillText('HTTP', rx - 53, cy + 5);
+        c.fillStyle = '#0f172a'; c.font = 'bold 14px sans-serif'; c.fillText('anh_cun.jpg', rx + 32, cy + 5);
+      } else if (cur.type === 'pres') {
+        // BEFORE: Clear Photo
+        rr(c, lx - 64, cy - 64, 128, 128, 16, '#fff', '#cbd5e1', 2);
+        drawPuppy12(c, lx - 44, cy - 44, 88);
+
+        // ACTION: Shrink + Padlock closes
+        const sq = 1 - Math.sin(p * Math.PI) * 0.25;
+        rr(c, mx - 70 * sq, cy - 52 * sq, 140 * sq, 104 * sq, 16, '#eff6ff', cur.color, 2.5);
+        c.fillStyle = '#1d4ed8'; c.font = 'bold 30px sans-serif'; c.fillText('🗜️ 🔒', mx, cy + 6);
+        c.font = 'bold 12.5px sans-serif'; c.fillText('Nén & Mã hóa', mx, cy + 34);
+
+        // AFTER: Encrypted hex block
+        rr(c, rx - 82, cy - 42, 164, 84, 16, '#1e3a8a', '#60a5fa', 3);
+        c.fillStyle = '#fbbf24'; c.font = 'bold 20px sans-serif'; c.fillText('🔒', rx, cy - 8);
+        c.fillStyle = '#e0f2fe'; c.font = 'bold 15px monospace'; c.fillText('A7 F9 02...', rx, cy + 22);
+      } else if (cur.type === 'sess') {
+        // BEFORE: Encrypted data block
+        rr(c, lx - 68, cy - 36, 136, 72, 14, '#1e3a8a', '#60a5fa', 2);
+        c.fillStyle = '#e0f2fe'; c.font = 'bold 14px monospace'; c.fillText('🔒 A7 F9 02', lx, cy + 5);
+
+        // ACTION: Opening pipe between 2 hosts
+        const pipeW = Math.min(1, p * 1.5) * 140;
+        rr(c, mx - pipeW / 2, cy - 18, pipeW, 36, 18, '#e0f2fe', cur.color, 2.5);
+        c.fillStyle = '#0369a1'; c.font = 'bold 13px sans-serif'; c.fillText('🔑 Mở đường ống', mx, cy - 32);
+        c.fillText('💻', mx - 76, cy + 6);
+        c.fillText('📱', mx + 76, cy + 6);
+
+        // AFTER: Session pipe with badge #102
+        rr(c, rx - 94, cy - 38, 188, 76, 16, '#e0f2fe', cur.color, 3);
+        rr(c, rx - 84, cy - 24, 84, 48, 10, cur.color);
+        c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText('Phiên #102', rx - 42, cy + 5);
+        rr(c, rx + 8, cy - 24, 76, 48, 10, '#1e3a8a');
+        c.fillStyle = '#e0f2fe'; c.font = 'bold 12px monospace'; c.fillText('A7 F9', rx + 46, cy + 5);
+      } else if (cur.type === 'trans') {
+        // BEFORE: 1 Big Photo Block
+        rr(c, lx - 62, cy - 62, 124, 124, 16, '#fff', '#cbd5e1', 2);
+        drawPuppy12(c, lx - 44, cy - 44, 88);
+
+        // ACTION: Glowing Laser Blade slicing horizontally
+        const gap = Math.sin(p * Math.PI) * 10;
+        drawPuppy12(c, mx - 42, cy - 42 - gap, 84, { gap });
+        const cutX = mx - 58 + p * 116;
+        c.strokeStyle = '#ef4444';
+        c.lineWidth = 3.5;
+        c.beginPath();
+        c.moveTo(mx - 58, cy - 14); c.lineTo(cutX, cy - 14);
+        c.moveTo(mx - 58, cy + 14); c.lineTo(cutX, cy + 14);
+        c.stroke();
+        c.fillStyle = '#ef4444';
+        c.beginPath(); c.arc(cutX, cy - 14, 5, 0, Math.PI * 2); c.arc(cutX, cy + 14, 5, 0, Math.PI * 2); c.fill();
+
+        // AFTER: 3 Numbered Segments [#1] [#2] [#3]
+        ['#1', '#2', '#3'].forEach((lbl, i) => {
+          const sy = cy - 62 + i * 44;
+          rr(c, rx - 76, sy, 152, 36, 10, cur.color, '#fff', 2);
+          c.fillStyle = '#fff'; c.font = 'bold 14.5px sans-serif'; c.fillText('Mảnh [' + lbl + ']', rx, sy + 23);
+        });
+      } else if (cur.type === 'net') {
+        // BEFORE: Segment [#1]
+        rr(c, lx - 66, cy - 30, 132, 60, 14, '#10b981', '#fff', 2.5);
+        c.fillStyle = '#fff'; c.font = 'bold 15px sans-serif'; c.fillText('Mảnh [#1]', lx, cy + 5);
+
+        // ACTION: Orange IP stamp sliding down in front
+        const stampY = cy - 72 + Math.min(1, p * 1.7) * 44;
+        rr(c, mx - 76, stampY, 80, 56, 12, cur.color, '#fff', 2.5);
+        c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText('📍 Tem IP', mx - 36, stampY + 33);
+        rr(c, mx + 10, cy - 28, 68, 56, 12, '#10b981', '#fff', 2);
+        c.fillStyle = '#fff'; c.font = 'bold 14px sans-serif'; c.fillText('[#1]', mx + 44, cy + 5);
+
+        // AFTER: [IP Gửi -> IP Nhận | #1]
+        rr(c, rx - 104, cy - 34, 208, 68, 16, cur.color, '#fff', 3);
+        c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText('IP Gửi → IP Nhận', rx - 32, cy + 5);
+        rr(c, rx + 42, cy - 22, 52, 44, 10, '#10b981', '#fff', 2);
+        c.fillStyle = '#fff'; c.font = 'bold 14px sans-serif'; c.fillText('#1', rx + 68, cy + 5);
+      } else if (cur.type === 'link') {
+        // BEFORE: IP Packet
+        rr(c, lx - 74, cy - 30, 148, 60, 14, '#f59e0b', '#fff', 2.5);
+        c.fillStyle = '#fff'; c.font = 'bold 14px sans-serif'; c.fillText('IP | #1', lx, cy + 5);
+
+        // ACTION: Left MAC & Right FCS clamping inward
+        const clamp = (1 - Math.min(1, p * 1.6)) * 32;
+        rr(c, mx - 88 - clamp, cy - 30, 46, 60, 10, cur.color, '#fff', 2);
+        c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.fillText('MAC', mx - 65 - clamp, cy + 5);
+        rr(c, mx - 36, cy - 26, 72, 52, 10, '#f59e0b', '#fff', 2);
+        c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText('IP|#1', mx, cy + 5);
+        rr(c, mx + 42 + clamp, cy - 30, 46, 60, 10, '#7c3aed', '#fff', 2);
+        c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.fillText('FCS', mx + 65 + clamp, cy + 5);
+
+        // AFTER: Full Frame [MAC kế tiếp | Gói IP | FCS]
+        rr(c, rx - 104, cy - 36, 208, 72, 16, cur.color, '#fff', 3);
+        c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.fillText('MAC kế tiếp', rx - 62, cy + 5);
+        rr(c, rx - 22, cy - 22, 68, 44, 8, '#f59e0b', '#fff', 1.5);
+        c.fillStyle = '#fff'; c.fillText('IP|#1', rx + 12, cy + 5);
+        rr(c, rx + 52, cy - 22, 44, 44, 8, '#7c3aed', '#fff', 1.5);
+        c.fillStyle = '#fff'; c.fillText('FCS', rx + 74, cy + 5);
+      } else {
+        // PHYSICAL / NETWORK ACCESS: Frame -> 011010 -> Live Signal (Wi-Fi / Fiber / Wire)
+        rr(c, lx - 76, cy - 32, 152, 64, 14, '#f97316', '#fff', 2.5);
+        c.fillStyle = '#fff'; c.font = 'bold 13.5px sans-serif'; c.fillText('MAC | IP | #1', lx, cy + 5);
+
+        // ACTION: Breaking into glowing 0/1 bits
+        rr(c, mx - 80, cy - 42, 160, 84, 16, '#0f172a', '#38bdf8', 2.5);
+        const bitStr = '0 1 1 0 1 0';
+        const shift = Math.floor(time * 5) % 2;
+        c.fillStyle = shift ? '#38bdf8' : '#fbbf24';
+        c.font = 'bold 20px monospace';
+        c.fillText(bitStr, mx, cy + 6);
+        c.fillStyle = '#94a3b8'; c.font = 'bold 11.5px sans-serif';
+        c.fillText('Rã thành chuỗi Bit', mx, cy + 32);
+
+        // AFTER: Real Physical Signal Box
+        rr(c, rx - 108, cy - 62, 216, 124, 18, '#0f172a', cur.color, 3);
+        if (sigType === 'wifi') {
+          c.strokeStyle = '#38bdf8'; c.lineWidth = 3.5;
+          c.beginPath();
+          for (let i = 0; i <= 180; i += 3) {
+            const wx = rx - 90 + i;
+            const wy = cy - 6 + Math.sin(i * 0.09 - time * 9) * 26;
+            if (i === 0) c.moveTo(wx, wy); else c.lineTo(wx, wy);
+          }
+          c.stroke();
+          c.fillStyle = '#bae6fd'; c.font = 'bold 13px sans-serif';
+          c.fillText('📶 Sóng vô tuyến Wi-Fi', rx, cy + 44);
+        } else if (sigType === 'fiber') {
+          // Fiber light pulses shooting across glass tube
+          rr(c, rx - 92, cy - 20, 184, 28, 14, '#1e293b', '#fbbf24', 1.5);
+          for (let i = 0; i < 4; i++) {
+            const lxPos = rx - 82 + ((time * 130 + i * 48) % 164);
+            const grad = c.createRadialGradient(lxPos, cy - 6, 2, lxPos, cy - 6, 16);
+            grad.addColorStop(0, '#fef08a');
+            grad.addColorStop(1, 'rgba(251,191,36,0)');
+            c.fillStyle = grad;
+            c.beginPath(); c.arc(lxPos, cy - 6, 16, 0, Math.PI * 2); c.fill();
+          }
+          c.fillStyle = '#fde047'; c.font = 'bold 13px sans-serif';
+          c.fillText('💡 Xung ánh sáng Cáp quang', rx, cy + 44);
+        } else {
+          // Digital Square Electric Pulse
+          c.strokeStyle = '#4ade80'; c.lineWidth = 3.5;
+          c.beginPath();
+          const seq = [0, 1, 1, 0, 1, 0, 1, 0];
+          const stepW = 180 / seq.length;
+          const offset = (time * 36) % stepW;
+          for (let i = 0; i < seq.length; i++) {
+            const x1 = rx - 90 + i * stepW;
+            const yLvl = seq[(i + Math.floor(time * 2)) % seq.length] ? cy - 28 : cy + 16;
+            if (i === 0) c.moveTo(x1, yLvl);
+            else c.lineTo(x1, yLvl);
+            c.lineTo(x1 + stepW, yLvl);
+          }
+          c.stroke();
+          c.fillStyle = '#86efac'; c.font = 'bold 13px sans-serif';
+          c.fillText('⚡ Xung điện dây cáp (+5V/0V)', rx, cy + 44);
+        }
+      }
+      c.textAlign = 'left';
+    }
+
+    // =========================================================================
+    // 4. PHẦN 3: TỪ BIT THÀNH ẢNH (6 BƯỚC 60FPS)
+    // =========================================================================
+    const T3_LABELS = [
+      '1. Cắt ảnh',
+      '2. Đóng gói',
+      '3. Thành Bit & Sóng',
+      '4. Qua Router',
+      '5. Xếp lại & Bóc vỏ',
+      '6. Bit → Ảnh!'
+    ];
+
+    let t3Step = 0;      // 0..5
+    let t3Prog = 0;      // 0..1
+    let t3Playing = false;
+    let t3Speed = 1.0;
+
+    function renderT3Pills() {
+      const box = document.getElementById('t3-steps');
+      box.innerHTML = T3_LABELS.map((lbl, i) => {
+        const cls = i === t3Step ? 'active' : (i < t3Step ? 'done' : '');
+        return `<button class="step-pill ${cls}" onclick="jumpT3(${i})">${lbl}</button>`;
+      }).join('');
+      updateStep6ReplayBtn();
+    }
+
+    function updateStep6ReplayBtn() {
+      document.getElementById('s6-replay-box').classList.toggle('show', activeTab === 3 && t3Step === 5);
+    }
+
+    function jumpT3(i) {
+      t3Playing = false;
+      document.getElementById('t3-play').textContent = '▶ Tự động chạy';
+      t3Step = i;
+      t3Prog = 0;
+      renderT3Pills();
+    }
+
+    function stepT3(d) {
+      jumpT3(Math.max(0, Math.min(5, t3Step + d)));
+    }
+
+    function toggleT3Play() {
+      if (t3Playing) {
+        t3Playing = false;
+      } else {
+        if (t3Step === 5 && t3Prog >= 0.99) { t3Step = 0; t3Prog = 0; renderT3Pills(); }
+        t3Playing = true;
+      }
+      document.getElementById('t3-play').textContent = t3Playing ? '⏸ Tạm dừng' : '▶ Tự động chạy';
+    }
+
+    function setSpeed(s, id) {
+      t3Speed = s;
+      document.getElementById('sp-06').classList.toggle('active', id === '06');
+      document.getElementById('sp-10').classList.toggle('active', id === '10');
+    }
+
+    function replayDecode() {
+      t3Step = 5;
+      t3Prog = 0;
+      renderT3Pills();
+    }
+
+    function quadPt(p0, p1, p2, t) {
+      const u = 1 - t;
+      return {
+        x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+        y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y
+      };
+    }
+
+    function drawTab3(dt, time) {
+      if (activeTab !== 3) return;
+      const st = canvases['c3'];
+      if (!st || !st.c) return;
+
+      const dur = (t3Step === 5) ? 5.6 : (t3Step === 3 ? 4.2 : 3.2);
+      if (t3Prog < 1) {
+        t3Prog = Math.min(1, t3Prog + (dt * t3Speed) / dur);
+      } else if (t3Playing) {
+        if (t3Step < 5) {
+          t3Step++;
+          t3Prog = 0;
+          renderT3Pills();
+        } else {
+          t3Playing = false;
+          document.getElementById('t3-play').textContent = '▶ Tự động chạy';
+        }
+      }
+
+      const { c, w, h } = st;
+      c.clearRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.52;
+
+      // Top step title badge inside canvas (short & crystal clear)
+      rr(c, cx - 180, 14, 360, 36, 18, '#eff6ff', '#bfdbfe', 1.5);
+      c.fillStyle = '#1e40af';
+      c.font = 'bold 15px sans-serif';
+      c.textAlign = 'center';
+      c.fillText('Bước ' + T3_LABELS[t3Step], cx, 37);
+
+      if (t3Step === 0) {
+        // ---- STEP 1: CUT 12x12 PUPPY INTO 3 HORIZONTAL BANDS ----
+        const sz = Math.min(240, h * 0.58);
+        const gap = Math.max(0, (t3Prog - 0.35) / 0.65) * 28;
+        const startX = cx - sz / 2;
+        const startY = cy - sz / 2 - gap;
+
+        drawPuppy12(c, startX, startY, sz, { gap, gridLine: true });
+
+        // Sweeping laser cut lines before separation
+        const cutProg = Math.min(1, t3Prog / 0.45);
+        if (t3Prog < 0.55) {
+          const lineEnd = startX - 24 + (sz + 48) * cutProg;
+          c.strokeStyle = '#ef4444';
+          c.lineWidth = 4;
+          const y1 = startY + (sz / 3);
+          const y2 = startY + (sz * 2 / 3) + gap;
+          c.beginPath();
+          c.moveTo(startX - 24, y1); c.lineTo(lineEnd, y1);
+          c.moveTo(startX - 24, y2); c.lineTo(lineEnd, y2);
+          c.stroke();
+          c.fillStyle = '#ef4444';
+          c.font = 'bold 20px sans-serif';
+          c.fillText('✂️', lineEnd + 14, y1 + 7);
+          c.fillText('✂️', lineEnd + 14, y2 + 7);
+        }
+
+        // Band labels appear cleanly on right
+        if (gap > 4) {
+          const labels = ['Mảnh #1 (trên)', 'Mảnh #2 (giữa)', 'Mảnh #3 (dưới)'];
+          const cols = ['#f97316', '#10b981', '#2563eb'];
+          labels.forEach((lbl, i) => {
+            const by = startY + i * (sz / 3 + gap) + sz / 6;
+            rr(c, startX + sz + 24, by - 18, 152, 36, 12, cols[i], '#fff', 2);
+            c.fillStyle = '#fff';
+            c.font = 'bold 14px sans-serif';
+            c.fillText(lbl, startX + sz + 100, by + 5);
+          });
+        }
+      } else if (t3Step === 1) {
+        // ---- STEP 2: LAYERED NESTED WRAPPING ON MẢNH #1 ----
+        const p1 = Math.min(1, Math.max(0, (t3Prog - 0.12) * 3.5)); // TCP
+        const p2 = Math.min(1, Math.max(0, (t3Prog - 0.42) * 3.5)); // IP
+        const p3 = Math.min(1, Math.max(0, (t3Prog - 0.72) * 3.5)); // MAC
+
+        const drawShell = (prog, rw, rh, col, title, topOffset) => {
+          if (prog <= 0) return;
+          const e = 1 - Math.pow(1 - prog, 3);
+          const slide = (1 - e) * 140;
+          c.save();
+          c.globalAlpha = e;
+          rr(c, cx - rw / 2, cy - rh / 2 - slide, rw, rh, 22, col, '#ffffff', 3);
+          c.fillStyle = '#ffffff';
+          c.font = 'bold 15px sans-serif';
+          c.textAlign = 'center';
+          c.fillText(title, cx, cy - rh / 2 - slide + topOffset);
+          c.restore();
+        };
+
+        drawShell(p3, Math.min(540, w * 0.72), 290, '#7c3aed', '🏷️ Lớp MAC (Khung liên kết)', 28);
+        drawShell(p2, Math.min(440, w * 0.58), 220, '#f97316', '📍 Lớp IP (Địa chỉ gửi → nhận)', 28);
+        drawShell(p1, Math.min(340, w * 0.44), 152, '#10b981', '🔢 Lớp TCP (Số thứ tự #1)', 26);
+
+        // Center inner core: Mảnh #1 (top 4 rows of puppy)
+        const coreW = 192;
+        const coreH = 64;
+        rr(c, cx - coreW / 2 - 8, cy - coreH / 2 + 12, coreW + 16, coreH + 16, 12, '#ffffff', '#cbd5e1', 2);
+        drawPuppy12(c, cx - coreW / 2, cy - coreH / 2 + 20, coreW, { rowStart: 0, rowEnd: 4 });
+      } else if (t3Step === 2) {
+        // ---- STEP 3: PACKET -> BITS 0/1 -> SMOOTH SINE WAVE ----
+        const convX = w * 0.34;
+        // Left incoming packet sliding into converter
+        const pktX = Math.min(convX - 95, (w * 0.08) + Math.min(1, t3Prog * 2.2) * (convX - w * 0.08 - 95));
+        rr(c, pktX - 78, cy - 34, 156, 68, 16, '#7c3aed', '#fff', 3);
+        c.fillStyle = '#fff'; c.font = 'bold 14px sans-serif';
+        c.fillText('MAC | IP | #1', pktX, cy + 5);
+
+        // Converter Box
+        rr(c, convX - 58, cy - 64, 116, 128, 20, '#0f172a', '#38bdf8', 3);
+        c.fillStyle = '#38bdf8'; c.font = 'bold 28px sans-serif'; c.fillText('⚡', convX, cy - 6);
+        c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText('Đổi sang Bit', convX, cy + 28);
+
+        // Right: Dark Oscilloscope Screen with Sine Wave & Bright 0/1 Bit Balls
+        const waveX = convX + 82;
+        const waveW = w - waveX - 36;
+        const waveH = 210;
+        rr(c, waveX, cy - waveH / 2, waveW, waveH, 20, '#0f172a', '#334155', 2.5);
+
+        // Center baseline
+        c.strokeStyle = 'rgba(148,163,184,0.25)';
+        c.lineWidth = 1.5;
+        c.setLineDash([6, 6]);
+        c.beginPath(); c.moveTo(waveX + 16, cy); c.lineTo(waveX + waveW - 16, cy); c.stroke();
+        c.setLineDash([]);
+
+        // Smooth Sine Wave
+        c.strokeStyle = '#38bdf8';
+        c.lineWidth = 4;
+        c.beginPath();
+        for (let i = 0; i <= waveW - 40; i += 3) {
+          const x = waveX + 20 + i;
+          const y = cy - Math.sin(i * 0.045 - time * 7.5) * 58;
+          if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.stroke();
+
+        // Bit balls riding peaks (1) and troughs (0)
+        const bits = [1, 0, 1, 1, 0, 1, 0, 0, 1];
+        const span = waveW - 60;
+        bits.forEach((b, i) => {
+          const bx = waveX + 30 + ((time * 115 + i * (span / bits.length)) % span);
+          const by = b === 1 ? cy - 58 : cy + 58;
+          c.fillStyle = b === 1 ? '#fbbf24' : '#38bdf8';
+          c.beginPath(); c.arc(bx, by, 14, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#0f172a';
+          c.font = 'bold 15px monospace';
+          c.fillText(String(b), bx, by + 5);
+        });
+
+        c.fillStyle = '#fde047'; c.font = 'bold 13px sans-serif';
+        c.fillText('Đỉnh cao = 1   •   Đáy thấp = 0', waveX + waveW / 2, cy + waveH / 2 - 14);
+      } else if (t3Step === 3) {
+        // ---- STEP 4: ROUTER STRIPS OLD MAC, READS IP, STAMPS NEW MAC, 3 PATHS ----
+        const sx = w * 0.11;
+        const rtrX = w * 0.36;
+        const rx = w * 0.89;
+        const pathY = cy + 36;
+
+        // Wire Sender -> Router
+        c.strokeStyle = '#94a3b8'; c.lineWidth = 5;
+        c.beginPath(); c.moveTo(sx + 56, pathY); c.lineTo(rtrX - 38, pathY); c.stroke();
+
+        // 3 Paths from Router -> Receiver
+        const ctrlTop = { x: (rtrX + rx) / 2, y: pathY - 105 };
+        const ctrlMid = { x: (rtrX + rx) / 2, y: pathY };
+        const ctrlBot = { x: (rtrX + rx) / 2, y: pathY + 105 };
+        const pStart = { x: rtrX + 38, y: pathY };
+        const pEnd   = { x: rx - 58, y: pathY };
+
+        [
+          [ctrlTop, '#10b981', 'Đường ngắn (nhanh)'],
+          [ctrlMid, '#3b82f6', 'Đường giữa'],
+          [ctrlBot, '#f97316', 'Đường dài (chậm)']
+        ].forEach(([ctrl, col, lbl], idx) => {
+          c.strokeStyle = col; c.lineWidth = 4; c.globalAlpha = 0.45;
+          c.beginPath(); c.moveTo(pStart.x, pStart.y); c.quadraticCurveTo(ctrl.x, ctrl.y, pEnd.x, pEnd.y); c.stroke();
+          c.globalAlpha = 1;
+          c.fillStyle = col; c.font = 'bold 12px sans-serif';
+          c.fillText(lbl, ctrl.x, idx === 0 ? ctrl.y + 42 : (idx === 2 ? ctrl.y - 34 : ctrl.y - 12));
+        });
+
+        // Sender & Receiver Devices
+        rr(c, sx - 54, pathY - 48, 108, 96, 16, '#fff', '#3b82f6', 2.5);
+        c.fillStyle = '#0f172a'; c.font = 'bold 28px sans-serif'; c.fillText('💻', sx, pathY - 2);
+        c.font = 'bold 13px sans-serif'; c.fillText('Máy gửi', sx, pathY + 30);
+
+        rr(c, rx - 56, pathY - 48, 112, 96, 16, '#fff', '#10b981', 2.5);
+        c.fillStyle = '#0f172a'; c.font = 'bold 28px sans-serif'; c.fillText('📱', rx, pathY - 2);
+        c.font = 'bold 13px sans-serif'; c.fillText('Máy nhận', rx, pathY + 30);
+
+        // Router Node
+        rr(c, rtrX - 38, pathY - 38, 76, 76, 38, '#fff', '#f59e0b', 4);
+        c.fillStyle = '#d97706'; c.font = 'bold 26px sans-serif'; c.fillText('⇄', rtrX, pathY + 9);
+        c.fillStyle = '#0f172a'; c.font = 'bold 13px sans-serif'; c.fillText('Router', rtrX, pathY + 56);
+
+        // ZOOMED ROUTER INSPECTION CALLOUT (Top Left-Center)
+        const boxX = rtrX - 150;
+        const boxY = 66;
+        rr(c, boxX, boxY, 300, 96, 16, '#fffbeb', '#f59e0b', 2.5);
+        c.fillStyle = '#92400e'; c.font = 'bold 12.5px sans-serif';
+        c.fillText('🔍 Router chỉ đọc tem IP, thay vỏ MAC mới', rtrX, boxY + 20);
+
+        // Animated lift of old MAC -> scan IP -> drop new MAC
+        const lift = Math.min(1, t3Prog * 3.2);
+        const newDrop = Math.min(1, Math.max(0, (t3Prog - 0.35) * 3.2));
+        // Inner IP box
+        rr(c, rtrX - 66, boxY + 38, 132, 42, 10, '#f97316', '#fff', 2);
+        c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText('📍 IP | #1', rtrX, boxY + 64);
+
+        // Old purple MAC lifting up and fading out
+        if (lift < 1) {
+          c.save(); c.globalAlpha = 1 - lift;
+          rr(c, rtrX - 88, boxY + 32 - lift * 26, 46, 54, 10, '#7c3aed', '#fff', 2);
+          c.fillStyle = '#fff'; c.font = 'bold 11px sans-serif'; c.fillText('MAC cũ', rtrX - 65, boxY + 63 - lift * 26);
+          c.restore();
+        }
+        // New teal MAC sliding on
+        if (newDrop > 0) {
+          rr(c, rtrX + 44 + (1 - newDrop) * 40, boxY + 32, 56, 54, 10, '#0d9488', '#fff', 2);
+          c.fillStyle = '#fff'; c.font = 'bold 11px sans-serif'; c.fillText('MAC mới', rtrX + 72 + (1 - newDrop) * 40, boxY + 63);
+        }
+
+        // 3 Packets traveling out of order (#2 arrives first!)
+        const t2 = Math.min(1, Math.max(0, (t3Prog - 0.15) * 1.45));
+        const t3 = Math.min(1, Math.max(0, (t3Prog - 0.25) * 1.25));
+        const t1 = Math.min(1, Math.max(0, (t3Prog - 0.35) * 1.15));
+
+        [
+          { pt: quadPt(pStart, ctrlTop, pEnd, t2), lbl: '#2', col: '#10b981' },
+          { pt: quadPt(pStart, ctrlMid, pEnd, t3), lbl: '#3', col: '#3b82f6' },
+          { pt: quadPt(pStart, ctrlBot, pEnd, t1), lbl: '#1', col: '#f97316' }
+        ].forEach(p => {
+          rr(c, p.pt.x - 22, p.pt.y - 16, 44, 32, 10, p.col, '#fff', 2.5);
+          c.fillStyle = '#fff'; c.font = 'bold 14px sans-serif';
+          c.fillText(p.lbl, p.pt.x, p.pt.y + 5);
+        });
+      } else if (t3Step === 4) {
+        // ---- STEP 5: PEEL SHELLS & REORDER [#2][#3][#1] -> [#1][#2][#3] ----
+        const peelT = Math.min(1, t3Prog / 0.45);
+        const sortT = Math.min(1, Math.max(0, (t3Prog - 0.48) / 0.45));
+        const ease = sortT < 0.5 ? 2 * sortT * sortT : 1 - Math.pow(-2 * sortT + 2, 2) / 2;
+
+        // Top mini status pill
+        c.fillStyle = '#334155'; c.font = 'bold 15px sans-serif';
+        c.fillText(sortT > 0 ? '🧩 Tự trượt sắp xếp về đúng thứ tự #1 → #2 → #3' : '📦 Đang bóc vỏ MAC → IP → TCP...', cx, 84);
+
+        const slots = [cx - 150, cx, cx + 150];
+        const x1 = slots[2] + (slots[0] - slots[2]) * ease;
+        const x2 = slots[0] + (slots[1] - slots[0]) * ease;
+        const x3 = slots[1] + (slots[2] - slots[1]) * ease;
+        const arc1 = Math.sin(ease * Math.PI) * -68;
+        const arc2 = Math.sin(ease * Math.PI) * 34;
+
+        const items = [
+          { x: x1, y: cy + 20 + arc1, lbl: 'Mảnh #1', col: '#f97316', rS: 0, rE: 4 },
+          { x: x2, y: cy + 20 + arc2, lbl: 'Mảnh #2', col: '#10b981', rS: 4, rE: 8 },
+          { x: x3, y: cy + 20 + arc2, lbl: 'Mảnh #3', col: '#3b82f6', rS: 8, rE: 12 }
+        ];
+
+        // Flying peeled shells MAC -> IP -> TCP
+        if (peelT < 1) {
+          c.save(); c.globalAlpha = 1 - peelT;
+          ['MAC', 'IP', 'TCP'].forEach((sh, i) => {
+            const sy = cy - 60 - peelT * 60;
+            rr(c, cx - 130 + i * 95, sy, 70, 32, 10, ['#7c3aed', '#f97316', '#10b981'][i], '#fff', 2);
+            c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif';
+            c.fillText('Bóc ' + sh, cx - 95 + i * 95, sy + 20);
+          });
+          c.restore();
+        }
+
+        items.forEach(it => {
+          rr(c, it.x - 62, it.y - 46, 124, 92, 16, '#fff', it.col, 3);
+          drawPuppy12(c, it.x - 48, it.y - 34, 96, { rowStart: it.rS, rowEnd: it.rE });
+          rr(c, it.x - 44, it.y + 14, 88, 24, 8, it.col);
+          c.fillStyle = '#fff'; c.font = 'bold 12.5px sans-serif';
+          c.fillText(it.lbl, it.x, it.y + 30);
+        });
+      } else {
+        // ---- STEP 6: 3-ZONE BIT-TO-IMAGE RECONSTRUCTION (STAR FEATURE!) ----
+        const revealed = Math.min(144, Math.floor(t3Prog * 150));
+        const done = revealed >= 144;
+        const curIdx = Math.min(143, revealed);
+        const curR = Math.floor(curIdx / 12);
+        const curC = curIdx % 12;
+        const curPal = PALETTE[PUPPY_12[curR][curC]];
+        const bin24 =
+          curPal.r.toString(2).padStart(8, '0') + ' ' +
+          curPal.g.toString(2).padStart(8, '0') + ' ' +
+          curPal.b.toString(2).padStart(8, '0');
+
+        const leftW = Math.min(250, w * 0.24);
+        const leftX = 28;
+        const gridSz = Math.min(264, h * 0.64, w * 0.28);
+        const rightX = w - gridSz - 36;
+        const midCenter = (leftX + leftW + rightX) / 2;
+
+        // ZONE 1 (LEFT): Scrolling Binary Stream 010110...
+        rr(c, leftX, 66, leftW, h - 90, 18, '#0f172a', '#334155', 2.5);
+        c.fillStyle = '#38bdf8'; c.font = 'bold 13px sans-serif';
+        c.fillText('1. Dòng mã nhị phân (Bit)', leftX + leftW / 2, 92);
+
+        const lineCount = Math.floor((h - 140) / 24);
+        for (let i = 0; i < lineCount; i++) {
+          const rowIdx = (curIdx + i) % 144;
+          const p = PALETTE[PUPPY_12[Math.floor(rowIdx / 12)][rowIdx % 12]];
+          const bStr = p.r.toString(2).padStart(8, '0') + p.g.toString(2).padStart(8, '0').slice(0, 6);
+          const ly = 122 + i * 24;
+          c.fillStyle = i === 0 ? '#fbbf24' : (i < 3 ? '#38bdf8' : '#64748b');
+          c.font = (i === 0 ? 'bold ' : '') + '13px monospace';
+          c.fillText(bStr + '...', leftX + leftW / 2, ly);
+        }
+
+        // ZONE 2 (CENTER): Live Decoder Box
+        const decW = Math.min(270, Math.max(190, (rightX - (leftX + leftW)) - 56));
+        rr(c, midCenter - decW / 2, cy - 86, decW, 172, 20, '#ffffff', '#10b981', 3);
+        c.fillStyle = '#047857'; c.font = 'bold 14px sans-serif';
+        c.fillText('2. Cổng giải mã (Decoder)', midCenter, cy - 58);
+
+        // Live flashing swatch + binary string
+        rr(c, midCenter - 32, cy - 40, 64, 64, 14, rgbStr(curPal), '#0f172a', 2.5);
+        c.fillStyle = '#0f172a'; c.font = 'bold 13.5px sans-serif';
+        c.fillText(done ? '✔ Hoàn tất 144/144 ô!' : curPal.name, midCenter, cy + 46);
+        c.fillStyle = '#475569'; c.font = 'bold 11.5px monospace';
+        c.fillText(done ? '100% Khớp màu gốc' : bin24.slice(0, 17) + '...', midCenter, cy + 68);
+
+        // Animated shooting bit beams Left -> Center -> Right
+        if (!done) {
+          const bX1 = leftX + leftW + ((time * 180) % Math.max(20, (midCenter - decW / 2) - (leftX + leftW)));
+          rr(c, bX1 - 14, cy - 12, 28, 24, 8, '#fbbf24', '#0f172a', 1.5);
+          c.fillStyle = '#0f172a'; c.font = 'bold 12px monospace'; c.fillText('01', bX1, cy + 4);
+
+          const bStart2 = midCenter + decW / 2;
+          const bX2 = bStart2 + ((time * 220) % Math.max(20, rightX - bStart2));
+          c.fillStyle = rgbStr(curPal);
+          c.beginPath(); c.arc(bX2, cy, 9, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = '#0f172a'; c.lineWidth = 1.5; c.stroke();
+        }
+
+        // ZONE 3 (RIGHT): Giant 12x12 Puppy Grid + Laser Scan
+        const gridY = cy - gridSz / 2;
+        rr(c, rightX - 10, gridY - 10, gridSz + 20, gridSz + 20, 18, '#ffffff', done ? '#10b981' : '#cbd5e1', done ? 3.5 : 2.5);
+        drawPuppy12(c, rightX, gridY, gridSz, {
+          revealCount: revealed,
+          showBits: !done,
+          time,
+          gridLine: true
+        });
+
+        if (!done) {
+          const cell = gridSz / 12;
+          const sx = rightX + curC * cell;
+          const sy = gridY + curR * cell;
+          c.strokeStyle = '#10b981';
+          c.lineWidth = 3;
+          c.strokeRect(sx - 1, sy - 1, cell + 2, cell + 2);
+          c.fillStyle = '#0f172a'; c.font = 'bold 13.5px sans-serif';
+          c.fillText(`3. Đang vẽ ảnh (${revealed}/144 ô)`, rightX + gridSz / 2, gridY - 20);
+        } else {
+          // Gentle celebratory sparkles & completion banner
+          for (let i = 0; i < 14; i++) {
+            const a = time * 2 + i * 0.45;
+            const px = rightX + gridSz / 2 + Math.cos(a) * (gridSz * 0.56);
+            const py = gridY + gridSz / 2 + Math.sin(a * 1.3) * (gridSz * 0.54);
+            c.fillStyle = ['#f59e0b', '#10b981', '#2563eb', '#f43f5e'][i % 4];
+            c.beginPath(); c.arc(px, py, 4.5, 0, Math.PI * 2); c.fill();
+          }
+          rr(c, rightX - 10, gridY - 46, gridSz + 20, 30, 15, '#ecfdf5', '#10b981', 2);
+          c.fillStyle = '#047857'; c.font = 'bold 13.5px sans-serif';
+          c.fillText('✔ Đã khôi phục xong file ảnh!', rightX + gridSz / 2, gridY - 26);
+        }
+      }
+      c.textAlign = 'left';
+    }
+
+    // =========================================================================
+    // 5. MODAL: TỰ TAY ĐỔI BIT 0/1 (CLICK BẤT KỲ PIXEL NÀO TRÊN ẢNH 12x12)
+    // =========================================================================
+    const PRESETS = [
+      { r: 2, c: 4 }, // Lông vàng
+      { r: 6, c: 5 }, // Mũi đen
+      { r: 0, c: 0 }, // Nền trời
+      { r: 8, c: 5 }  // Lưỡi hồng
+    ];
+    let labCell = { r: 2, c: 4 };
+
+    function openBitLab(open) {
+      document.getElementById('bit-modal').classList.toggle('open', open);
+      if (open) {
+        setTimeout(() => {
+          const st = canvases['c-lab'];
+          if (st) {
+            const rect = st.el.parentElement.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            st.el.width = Math.round(rect.width * dpr);
+            st.el.height = Math.round(rect.height * dpr);
+            st.c = st.el.getContext('2d');
+            st.c.setTransform(dpr, 0, 0, dpr, 0, 0);
+            st.w = rect.width; st.h = rect.height;
+          }
+          renderBitLab();
+        }, 20);
+      }
+    }
+
+    function pickPreset(idx) {
+      labCell = { ...PRESETS[idx] };
+      for (let i = 0; i < 4; i++) {
+        document.getElementById('pr-' + i).classList.toggle('active', i === idx);
+      }
+      renderBitLab();
+    }
+
+    function resetLabPixels() {
+      initCustomPixels();
+      renderBitLab();
+    }
+
+    function flipBit(ch, pos) {
+      const px = customPixels[labCell.r][labCell.c];
+      px[ch] ^= (1 << (7 - pos));
+      renderBitLab();
+    }
+
+    function renderBitLab() {
+      const px = customPixels[labCell.r][labCell.c];
+      const col = rgbStr(px);
+      document.getElementById('lab-swatch').style.backgroundColor = col;
+      document.getElementById('lab-coord').textContent = `Điểm ảnh (Hàng ${labCell.r + 1}, Cột ${labCell.c + 1})`;
+      document.getElementById('lab-rgb-txt').textContent = `RGB(${px.r}, ${px.g}, ${px.b})`;
+
+      document.getElementById('lbl-r').textContent = `Đỏ (R): ${px.r}`;
+      document.getElementById('lbl-g').textContent = `Xanh lá (G): ${px.g}`;
+      document.getElementById('lbl-b').textContent = `Xanh dương (B): ${px.b}`;
+
+      ['r', 'g', 'b'].forEach(ch => {
+        const bin = px[ch].toString(2).padStart(8, '0');
+        let html = '';
+        for (let i = 0; i < 8; i++) {
+          if (i === 4) html += '<span class="bit-gap"></span>';
+          const b = bin[i];
+          html += `<button class="bit-btn ${b === '1' ? 'one' : ''}" onclick="flipBit('${ch}', ${i})">${b}</button>`;
+        }
+        document.getElementById('bits-' + ch).innerHTML = html;
+      });
+
+      const st = canvases['c-lab'];
+      if (st && st.c) {
+        st.c.clearRect(0, 0, st.w, st.h);
+        drawPuppy12(st.c, 0, 0, st.w, {
+          useCustom: true,
+          gridLine: true,
+          selectedCell: labCell
+        });
+      }
+    }
+
+    // Click directly on 12x12 puppy canvas in Bit Lab
+    document.getElementById('c-lab').addEventListener('click', (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const col = Math.min(11, Math.max(0, Math.floor(((e.clientX - rect.left) / rect.width) * 12)));
+      const row = Math.min(11, Math.max(0, Math.floor(((e.clientY - rect.top) / rect.height) * 12)));
+      labCell = { r: row, c: col };
+      for (let i = 0; i < 4; i++) document.getElementById('pr-' + i).classList.remove('active');
+      renderBitLab();
+    });
+
+    // =========================================================================
+    // 6. BOOTSTRAP & 60FPS ANIMATION LOOP
+    // =========================================================================
+    let lastTs = 0;
+    function masterLoop(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+      lastTs = ts;
+      const time = ts / 1000;
+
+      drawTab1(dt, time);
+      drawTab2(dt, time);
+      drawTab3(dt, time);
+
+      requestAnimationFrame(masterLoop);
+    }
+
+    window.onload = function () {
+      registerHiDPI('c1');
+      registerHiDPI('c2');
+      registerHiDPI('c3');
+      registerHiDPI('c-lab');
+
+      renderT2UI();
+      renderT3Pills();
+      updateT1Note();
+      requestAnimationFrame(masterLoop);
+    };
+  </script>
+</body>
+</html>
