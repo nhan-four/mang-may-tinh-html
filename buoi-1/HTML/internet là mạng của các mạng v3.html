@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Internet là Mạng của các Mạng (3D Tương Tác) - ĐH Đại Nam</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js r128 & OrbitControls (Classic Scripts - Zero Module Issues) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1220;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f1f5f9;
+      user-select: none;
+    }
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+    .node-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.15s ease;
+    }
+    .node-label.badge-zone {
+      background: rgba(14, 116, 144, 0.35);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #bae6fd;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .node-label.badge-ixp {
+      background: rgba(217, 119, 6, 0.88);
+      border-color: rgba(251, 191, 36, 0.85);
+      color: #fffbeb;
+    }
+    .node-label.badge-viettel {
+      background: rgba(220, 38, 38, 0.88);
+      border-color: rgba(252, 165, 165, 0.85);
+      color: #fff;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+
+    body.presentation-mode .ui-hideable {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px);
+    }
+    .ui-hideable {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 2D Projected HTML Labels Layer -->
+  <div id="labels-layer"></div>
+
+  <!-- Error Fallback Banner (Only shown if WebGL/Three.js fails) -->
+  <div id="error-banner" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-6">
+    <div class="glass-panel max-w-md rounded-2xl p-6 text-center space-y-3 border-red-500/40">
+      <div class="text-3xl">⚠️</div>
+      <h2 class="text-lg font-bold text-red-400">Không thể khởi tạo đồ họa 3D</h2>
+      <p id="error-msg" class="text-xs text-slate-300 leading-relaxed"></p>
+      <button onclick="location.reload()" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white">Tải lại trang</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-all duration-300">
+    <div id="toast-content" class="glass-panel px-4 py-2.5 rounded-xl text-xs font-semibold text-white border-sky-400/50 shadow-xl flex items-center gap-2"></div>
+  </div>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand & Title -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center font-extrabold text-white text-sm shadow-lg shadow-orange-500/30">
+        ĐN
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight">
+          Internet = Mạng của các Mạng <span class="text-sky-400">(3D Tương Tác)</span>
+        </h1>
+        <p class="text-[11px] text-slate-400 font-medium">Môn Mạng máy tính • Đại học Đại Nam</p>
+      </div>
+    </div>
+
+    <!-- 3 Mode Tabs -->
+    <nav class="glass-panel rounded-2xl p-1.5 flex flex-wrap items-center gap-1 pointer-events-auto">
+      <button id="tab-mode1" onclick="switchMode(1)" class="px-3 py-1.5 rounded-xl text-xs font-bold transition bg-sky-600 text-white shadow-md shadow-sky-600/30">
+        1. Tiến hóa Internet (5 bước)
+      </button>
+      <button id="tab-mode2" onclick="switchMode(2)" class="px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        2. Mô phỏng Gói tin &amp; Đứt cáp
+      </button>
+      <button id="tab-mode3" onclick="switchMode(3)" class="px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        3. Đi dây thực tế FTTH (Nhà → Cột điện → Viettel)
+      </button>
+    </nav>
+
+    <!-- Right Quick Actions -->
+    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <button onclick="resetCamera()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800 transition" title="Đặt lại góc nhìn">
+        ↺ Reset Camera
+      </button>
+      <button id="btn-presentation" onclick="togglePresentation()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition" title="Ẩn/hiện bảng điều khiển khi chiếu lên màn hình lớn">
+        🖥️ Trình chiếu
+      </button>
+    </div>
+  </header>
+
+  <!-- LEFT FLOATING CONTROL PANEL -->
+  <aside id="left-panel" class="ui-hideable fixed top-20 left-3 z-20 w-[310px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-100px)] overflow-y-auto glass-panel rounded-2xl p-3.5 space-y-3">
+    <!-- MODE 1 CONTROLS -->
+    <div id="ctrl-mode1" class="space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">Slide 17 – 22</span>
+        <span id="m1-step-badge" class="font-mono-tech text-[11px] font-bold text-amber-300">Bước 1 / 5</span>
+      </div>
+
+      <!-- 5-Step Stepper Buttons -->
+      <div class="grid grid-cols-5 gap-1">
+        <button id="m1-btn-1" onclick="setMode1Step(1)" class="py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white">B1</button>
+        <button id="m1-btn-2" onclick="setMode1Step(2)" class="py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">B2</button>
+        <button id="m1-btn-3" onclick="setMode1Step(3)" class="py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">B3</button>
+        <button id="m1-btn-4" onclick="setMode1Step(4)" class="py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">B4</button>
+        <button id="m1-btn-5" onclick="setMode1Step(5)" class="py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">B5</button>
+      </div>
+
+      <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-700/60 space-y-1.5">
+        <h2 id="m1-title" class="text-sm font-bold text-white">Bước 1: Mạng truy nhập rời rạc</h2>
+        <p id="m1-desc" class="text-xs text-slate-300 leading-relaxed"></p>
+        <div id="m1-metric" class="pt-1.5 border-t border-slate-700/60 font-mono-tech text-[11px] text-sky-300"></div>
+      </div>
+
+      <!-- Special Step 4 Blocked Packet Test Button -->
+      <div id="m1-step4-action" class="hidden">
+        <button onclick="fireStep4BlockedPacket()" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 text-white text-xs font-bold shadow-lg shadow-rose-600/25 transition">
+          ⚡ Thử gửi gói tin FPT → VNPT
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 pt-1">
+        <button onclick="setMode1Step(Math.max(1, mode1Step - 1))" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">◀ Bước trước</button>
+        <button onclick="setMode1Step(Math.min(5, mode1Step + 1))" class="py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition">Bước tiếp ▶</button>
+      </div>
+    </div>
+
+    <!-- MODE 2 CONTROLS -->
+    <div id="ctrl-mode2" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Slide 22 – 31</span>
+        <span class="font-mono-tech text-[10px] text-cyan-300">Packet Switching</span>
+      </div>
+      <h2 class="text-sm font-bold text-white">Mô phỏng Gói tin Thực tế</h2>
+
+      <div class="space-y-2">
+        <button onclick="runMode2Scenario('youtube')" class="w-full text-left p-2.5 rounded-xl bg-slate-800/80 hover:bg-sky-600/25 border border-slate-700 hover:border-sky-400/60 transition">
+          <div class="text-xs font-bold text-sky-300">▶ 1. Xem YouTube (Quốc tế)</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Nhà FPT → ISP FPT → Core Mesh → Cáp biển → YouTube DC</div>
+        </button>
+
+        <button onclick="runMode2Scenario('dainam')" class="w-full text-left p-2.5 rounded-xl bg-slate-800/80 hover:bg-amber-600/25 border border-slate-700 hover:border-amber-400/60 transition">
+          <div class="text-xs font-bold text-amber-300">🎓 2. 5G Viettel → Web ĐH Đại Nam</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Đi nội địa qua trạm VNIX/IXP (Ping cực thấp, không ra cáp biển)</div>
+        </button>
+
+        <button onclick="runMode2Scenario('multipath')" class="w-full text-left p-2.5 rounded-xl bg-slate-800/80 hover:bg-emerald-600/25 border border-slate-700 hover:border-emerald-400/60 transition">
+          <div class="text-xs font-bold text-emerald-300">🔀 3. Packet Switching (3 gói song song)</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Quán Café gửi 3 gói tin đi 3 tuyến khác nhau qua Core Mesh</div>
+        </button>
+      </div>
+
+      <!-- Submarine Cable Cut Toggle -->
+      <div class="pt-2 border-t border-slate-700/70">
+        <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/35 cursor-pointer">
+          <div>
+            <div class="text-xs font-bold text-rose-300">✂️ Mô phỏng Đứt cáp biển (AAG)</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Gói tin quốc tế tự đổi sang tuyến dự phòng APG</div>
+          </div>
+          <input id="toggle-cable-cut" type="checkbox" onchange="toggleCableCut(this.checked)" class="w-4 h-4 accent-rose-500 cursor-pointer" />
+        </label>
+      </div>
+    </div>
+
+    <!-- MODE 3 CONTROLS -->
+    <div id="ctrl-mode3" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Thực tế Việt Nam</span>
+        <span class="font-mono-tech text-[10px] text-amber-300">GPON / FTTH</span>
+      </div>
+      <h2 class="text-sm font-bold text-white">Đi dây: Nhà → Cột điện → Viettel</h2>
+
+      <!-- Destination Selector -->
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-semibold text-slate-300">Đích đến của gói tin:</div>
+        <div class="grid grid-cols-1 gap-1.5">
+          <button id="m3-dest-dainam" onclick="setMode3Dest('dainam')" class="py-2 px-2.5 rounded-xl text-left text-xs font-bold border border-amber-500/60 bg-amber-500/20 text-amber-200 transition">
+            🎓 Nội địa: Web ĐH Đại Nam (qua VNIX)
+          </button>
+          <button id="m3-dest-youtube" onclick="setMode3Dest('youtube')" class="py-2 px-2.5 rounded-xl text-left text-xs font-bold border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-cyan-400/60 transition">
+            ▶ Quốc tế: YouTube (qua Cáp biển)
+          </button>
+        </div>
+      </div>
+
+      <!-- Auto Follow-Cam Button -->
+      <button onclick="startMode3Auto()" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/25 transition">
+        ▶ Chạy tự động (Camera bám gói tin)
+      </button>
+
+      <!-- Step-by-Step Lecture Mode (10 Stages) -->
+      <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-700/60 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-sky-300">Đi từng chặng (Giảng bài)</span>
+          <span id="m3-stage-badge" class="font-mono-tech text-[11px] text-slate-300">0 / 10</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button onclick="stepMode3(-1)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">◀ Chặng trước</button>
+          <button onclick="stepMode3(1)" class="py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition">Chặng tiếp theo ▶</button>
+        </div>
+      </div>
+
+      <!-- GPON Multiplexing Toggle -->
+      <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-purple-950/40 border border-purple-500/35 cursor-pointer">
+        <div>
+          <div class="text-xs font-bold text-purple-300">👁 Bật ghép kênh GPON (2 hàng xóm)</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">3 nhà cùng hội tụ tại hộp NAP (1:8) chạy chung 1 sợi quang về OLT</div>
+        </div>
+        <input id="toggle-gpon" type="checkbox" onchange="toggleGPON(this.checked)" class="w-4 h-4 accent-purple-500 cursor-pointer" />
+      </label>
+    </div>
+
+    <!-- Common Hint -->
+    <div class="pt-2 border-t border-slate-700/60 text-[10px] text-slate-400 leading-relaxed">
+      💡 <strong>Mẹo:</strong> Kéo chuột trái để xoay, cuộn để phóng to/thu nhỏ, chuột phải để dịch chuyển. <strong>Click vào thiết bị 3D</strong> để xem thẻ kiến thức.
+    </div>
+  </aside>
+
+  <!-- TOP-RIGHT DISMISSIBLE KNOWLEDGE CARD -->
+  <div id="knowledge-card" class="hidden fixed top-20 right-3 z-30 w-80 max-w-[calc(100vw-24px)] glass-panel rounded-2xl p-4 border-l-4 border-l-sky-400 space-y-2">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <span id="kc-cat" class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Thẻ kiến thức</span>
+        <h3 id="kc-title" class="text-sm font-extrabold text-white mt-0.5">Tiêu đề thiết bị</h3>
+      </div>
+      <button onclick="closeKnowledgeCard()" class="text-slate-400 hover:text-white text-sm font-bold px-1.5 py-0.5 rounded-lg hover:bg-slate-800">✕</button>
+    </div>
+    <p id="kc-desc" class="text-xs text-slate-300 leading-relaxed"></p>
+    <div id="kc-extra" class="p-2 rounded-lg bg-slate-900/80 border border-slate-700/60 text-[11px] text-amber-300 font-medium"></div>
+  </div>
+
+  <!-- BOTTOM-RIGHT LIVE TELEMETRY PANEL -->
+  <aside id="telemetry-panel" class="ui-hideable hidden fixed bottom-3 right-3 z-20 w-80 max-w-[calc(100vw-24px)] glass-panel rounded-2xl p-3.5 space-y-2.5">
+    <!-- Mode 2: Hop-by-Hop Inspector -->
+    <div id="tel-mode2" class="hidden space-y-2">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+          <h3 class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Nhật ký chặng (Live Inspector)</h3>
+        </div>
+        <span id="m2-latency-total" class="font-mono-tech text-xs font-bold text-emerald-400">0 ms</span>
+      </div>
+      <div id="m2-hop-list" class="max-h-40 overflow-y-auto space-y-1.5 text-[11px] pr-1">
+        <div class="text-slate-400 italic">Chọn một kịch bản bên trái để theo dõi đường đi gói tin...</div>
+      </div>
+    </div>
+
+    <!-- Mode 3: Physical Layer Telemetry -->
+    <div id="tel-mode3" class="hidden space-y-2">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <h3 class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Thông số Vật lý (Live)</h3>
+        </div>
+        <span id="m3-tel-step" class="font-mono-tech text-[11px] font-bold text-slate-300">Sẵn sàng</span>
+      </div>
+      <div class="space-y-1.5 text-xs">
+        <div class="p-2 rounded-lg bg-slate-900/75 border border-slate-700/60">
+          <div class="text-[10px] uppercase text-slate-400 font-semibold">Chặng hiện tại</div>
+          <div id="m3-tel-hop" class="font-bold text-white mt-0.5">Chưa khởi chạy</div>
+        </div>
+        <div class="p-2 rounded-lg bg-slate-900/75 border border-slate-700/60">
+          <div class="text-[10px] uppercase text-slate-400 font-semibold">Môi trường truyền dẫn</div>
+          <div id="m3-tel-medium" class="font-semibold text-sky-300 mt-0.5">—</div>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <div class="p-2 rounded-lg bg-slate-900/75 border border-slate-700/60">
+            <div class="text-[10px] uppercase text-slate-400 font-semibold">Bước sóng / Tín hiệu</div>
+            <div id="m3-tel-wave" class="font-mono-tech text-[11px] text-amber-300 mt-0.5">—</div>
+          </div>
+          <div class="p-2 rounded-lg bg-slate-900/75 border border-slate-700/60">
+            <div class="text-[10px] uppercase text-slate-400 font-semibold">Công suất quang</div>
+            <div id="m3-tel-power" class="font-mono-tech text-[11px] text-emerald-400 font-bold mt-0.5">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    // =========================================================================
+    // 1. GLOBAL STATE & METADATA
+    // =========================================================================
+    let scene, camera, renderer, controls, clock;
+    let raycaster, mouse;
+    let currentMode = 1;
+    let mode1Step = 1;
+    let cableCut = false;
+    let mode3Dest = 'dainam'; // 'dainam' | 'youtube'
+    let mode3StageIdx = 0;    // 0 = idle, 1..10 = active stage
+    let gponEnabled = false;
+    let gponSpawnTimer = 0;
+
+    // Root scene groups
+    let mode1Group, mode2Group, mode3Group, packetsGroup;
+    // Mode 1 sub-groups
+    let m1Step2Group, m1Step3Group, m1Step4Group, m1Step5Group, m1BarrierMesh;
+    // Mode 2 dynamic cable references
+    let m2CableAAG, m2CableAPG, m2CutMarker;
+    // Animated objects (Wi-Fi rings, blinking LEDs)
+    const animatedRings = [];
+    const blinkingLEDs = [];
+
+    // Active 3D packets & floating labels
+    const activePackets = [];
+    const allLabels = [];
+    const clickableMeshes = [];
+
+    // Smooth camera transition & follow-cam state
+    const camLerp = { active: false, pos: new THREE.Vector3(), target: new THREE.Vector3() };
+    let followPacket = null;
+
+    // Knowledge Base (Vietnamese)
+    const KNOWLEDGE = {
+      access: {
+        cat: 'Mạng biên (Network Edge)',
+        title: 'Mạng truy nhập (Access Network)',
+        desc: 'Gồm các mạng cục bộ tại Nhà riêng, Trường học (ĐH Đại Nam), Doanh nghiệp, Quán Café, Trạm 5G... chứa các thiết bị đầu cuối (Laptop, Smartphone, Server).',
+        extra: 'Wi-Fi hay 4G/5G chỉ là công nghệ truy nhập ở mạng biên, không phải toàn bộ Internet.'
+      },
+      isp: {
+        cat: 'Nhà cung cấp dịch vụ Internet',
+        title: 'Nhà mạng ISP (Viettel, VNPT, FPT)',
+        desc: 'Cung cấp đường truyền vật lý (cáp quang FTTH, 4G/5G) để kết nối hàng triệu mạng biên của khách hàng vào mạng lưới rộng lớn hơn.',
+        extra: 'Nếu các ISP không kết nối với nhau, khách hàng mạng FPT sẽ không thể truy cập máy chủ nằm trong mạng VNPT!'
+      },
+      vnix: {
+        cat: 'Điểm trao đổi lưu lượng Quốc gia',
+        title: 'Trạm trung chuyển VNIX / IXP',
+        desc: 'Nơi các nhà mạng lớn tại Việt Nam (Viettel, VNPT, FPT...) bắt tay (peering) trao đổi lưu lượng trực tiếp trong nước thay vì phải đi vòng ra nước ngoài.',
+        extra: 'Giúp giảm độ trễ (Ping ~8-12ms) và tiết kiệm băng thông cáp quang biển quốc tế.'
+      },
+      core: {
+        cat: 'Mạng lõi (Network Core)',
+        title: 'Bộ định tuyến lõi (Core Router Mesh)',
+        desc: 'Hệ thống siêu định tuyến kết nối dạng lưới (Mesh) tốc độ hàng Terabit/s. Dữ liệu được chia thành nhiều gói tin (Packet Switching) và có thể đi nhiều đường song song.',
+        extra: 'Nhờ kiến trúc lưới, nếu một tuyến bị nghẽn hoặc đứt, router lập tức định tuyến lại sang tuyến dự phòng.'
+      },
+      submarine: {
+        cat: 'Hạ tầng xuyên đại dương',
+        title: 'Cáp quang biển Quốc tế (AAG / APG)',
+        desc: 'Các tuyến cáp quang bọc thép nằm dưới đáy đại dương kết nối Việt Nam với Singapore, Hồng Kông, Nhật Bản, Mỹ... gánh hơn 98% lưu lượng Internet quốc tế.',
+        extra: 'Khi tuyến AAG gặp sự cố, lưu lượng sẽ tự động chuyển hướng sang tuyến dự phòng như APG hoặc IA.'
+      },
+      datacenter: {
+        cat: 'Dịch vụ toàn cầu',
+        title: 'Trung tâm dữ liệu (Data Center / Cloud)',
+        desc: 'Nơi đặt hàng chục nghìn máy chủ lưu trữ nội dung của YouTube, Google, Facebook, Cloud... phục vụ người dùng trên toàn thế giới.',
+        extra: 'Thường đặt ở Singapore, Mỹ hoặc các điểm CDN gần người dùng để tăng tốc độ tải.'
+      },
+      ftth_wifi: {
+        cat: 'Trong nhà (LAN / Wi-Fi)',
+        title: 'Thiết bị đầu cuối & Sóng Wi-Fi 5GHz',
+        desc: 'Laptop/Smartphone gửi yêu cầu HTTP qua sóng vô tuyến Wi-Fi (chuẩn 802.11ax) tới Modem quang đặt trong nhà.',
+        extra: 'Môi trường: Không khí (Sóng RF 5GHz) • Độ trễ ~1 ms.'
+      },
+      ftth_ont: {
+        cat: 'Thiết bị thuê bao (CPE)',
+        title: 'Modem Quang ONT & Ổ quang ATB',
+        desc: 'Modem ONT chuyển đổi tín hiệu điện/Wi-Fi thành xung ánh sáng Laser (1310nm chiều lên, 1490nm chiều xuống). Dây nhảy quang màu vàng nối từ ONT sang hộp ổ quang ATB gắn tường.',
+        extra: 'Dây nhảy quang màu vàng có đầu nối SC/APC màu xanh lá chống phản xạ.'
+      },
+      ftth_drop: {
+        cat: 'Ngoài trời (Từ nhà ra phố)',
+        title: 'Cáp quang thuê bao 1FO (Drop Cable)',
+        desc: 'Sợi cáp quang màu đen có dây thép gia cường chịu lực, vắt ngang đường từ hộp ATB trong nhà ra cột điện bê tông ngoài phố.',
+        extra: 'Chịu nắng mưa tốt, độ suy hao rất thấp (~0.35 dB/km).'
+      },
+      ftth_nap: {
+        cat: 'Cột điện bê tông',
+        title: 'Hộp tập điểm quang NAP (Splitter 1:8)',
+        desc: 'Chứa bộ chia quang thụ động (không cần cấp điện) chia 1 sợi quang phân phối thành 8 cổng cho 8 hộ gia đình trong ngõ. 2 nhà hàng xóm cũng kéo cáp vào chung hộp này!',
+        extra: 'Cơ chế GPON TDMA giúp các hộ gia đình dùng chung 1 sợi quang mà không bị xung đột dữ liệu.'
+      },
+      ftth_manhole: {
+        cat: 'Hạ tầng ngầm đô thị',
+        title: 'Hố ga / Cống bể cáp quang ngầm',
+        desc: 'Cáp quang phân phối 24FO đi dọc cột điện xuống ống bảo vệ HDPE dưới lòng đất, qua các hố ga kỹ thuật để chống đứt cáp do bão hoặc xe tải.',
+        extra: 'Bên trong có các ống nhựa HDPE màu cam và măng xông hàn nối cáp quang chống nước.'
+      },
+      ftth_fdt: {
+        cat: 'Hạ tầng khu phố',
+        title: 'Tủ phối quang ngoài trời (FDT / Cabinet)',
+        desc: 'Tủ kim loại đặt trên vỉa hè (có vạch đỏ nhận diện Viettel), gom cáp phân phối từ nhiều cột điện/ngõ phố lại qua Splitter cấp 1 để nhập vào cáp trục dung lượng lớn.',
+        extra: 'Giúp kỹ thuật viên dễ dàng đo kiểm, bảo trì và mở rộng thuê bao cho cả khu phố.'
+      },
+      ftth_odf: {
+        cat: 'Phòng máy Trạm POP Viettel',
+        title: 'Cáp trục 96FO & Tủ phối quang ODF',
+        desc: 'Tuyến cáp trục 96 sợi quang (Feeder 96FO) đi ngầm từ tủ FDT vào thẳng phòng máy lạnh Trạm POP Viettel, đấu nối gọn gàng vào giá phối quang tổng ODF.',
+        extra: 'ODF bảo vệ mối hàn và phân phối từng sợi quang tới đúng cổng của thiết bị OLT.'
+      },
+      ftth_olt: {
+        cat: 'Trái tim mạng GPON (Trạm POP)',
+        title: 'Thiết bị OLT & BRAS / BNG Viettel',
+        desc: 'OLT thu nhận xung ánh sáng từ hàng nghìn hộ gia đình, chuyển quang thành điện/Ethernet. Sau đó BRAS/BNG xác thực tài khoản PPPoE, kiểm tra gói cước (300Mbps) và cấp địa chỉ IP.',
+        extra: '1 thiết bị OLT có thể phục vụ hàng chục nghìn hộ gia đình trong một quận/huyện.'
+      },
+      ftth_core: {
+        cat: 'Mạng lõi Viettel',
+        title: 'Viettel Core Router',
+        desc: 'Bộ định tuyến lõi tốc độ cực cao dùng giao thức BGP để quyết định hướng đi tối ưu: rẽ sang VNIX nếu truy cập web Việt Nam, hoặc đi ra Trạm cập bờ CLS nếu đi quốc tế.',
+        extra: 'Hoạt động 24/7 với nguồn điện dự phòng và đường truyền dự phòng.'
+      },
+      ftth_cls: {
+        cat: 'Cửa ngõ Quốc tế',
+        title: 'Trạm cập bờ CLS & Cáp quang biển',
+        desc: 'Trạm cập bờ (Vũng Tàu / Đà Nẵng) nối cáp trục đất liền với tuyến cáp quang biển xuyên đại dương, đưa gói tin tới Data Center của YouTube/Google.',
+        extra: 'Độ trễ quốc tế khoảng 45–60ms tùy khoảng cách địa lý.'
+      }
+    };
+
+    // =========================================================================
+    // 2. FALLBACK ORBIT CONTROLLER (Guaranteed Zero Crash if CDN Fails)
+    // =========================================================================
+    class FallbackControls {
+      constructor(cam, dom) {
+        this.camera = cam;
+        this.domElement = dom;
+        this.target = new THREE.Vector3(0, 0, 0);
+        this.enableDamping = true;
+        this.spherical = new THREE.Spherical();
+        this.isDragging = false;
+        this.isPanning = false;
+        this.prev = { x: 0, y: 0 };
+        this.listeners = {};
+
+        dom.addEventListener('contextmenu', e => e.preventDefault());
+        dom.addEventListener('mousedown', e => {
+          this.emit('start');
+          if (e.button === 0) this.isDragging = true;
+          if (e.button === 2) this.isPanning = true;
+          this.prev = { x: e.clientX, y: e.clientY };
+        });
+        window.addEventListener('mouseup', () => {
+          this.isDragging = false;
+          this.isPanning = false;
+        });
+        window.addEventListener('mousemove', e => {
+          if (!this.isDragging && !this.isPanning) return;
+          const dx = e.clientX - this.prev.x;
+          const dy = e.clientY - this.prev.y;
+          this.prev = { x: e.clientX, y: e.clientY };
+          const offset = this.camera.position.clone().sub(this.target);
+          this.spherical.setFromVector3(offset);
+          if (this.isDragging) {
+            this.spherical.theta -= dx * 0.006;
+            this.spherical.phi = Math.max(0.15, Math.min(Math.PI / 2 - 0.05, this.spherical.phi - dy * 0.006));
+            offset.setFromSpherical(this.spherical);
+            this.camera.position.copy(this.target).add(offset);
+          } else if (this.isPanning) {
+            const panSpeed = this.spherical.radius * 0.0015;
+            const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 0);
+            const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 1);
+            this.target.addScaledVector(right, -dx * panSpeed);
+            this.target.addScaledVector(up, dy * panSpeed);
+            this.camera.position.addScaledVector(right, -dx * panSpeed);
+            this.camera.position.addScaledVector(up, dy * panSpeed);
+          }
+          this.camera.lookAt(this.target);
+        });
+        dom.addEventListener('wheel', e => {
+          e.preventDefault();
+          this.emit('start');
+          const offset = this.camera.position.clone().sub(this.target);
+          const factor = e.deltaY > 0 ? 1.1 : 0.9;
+          offset.multiplyScalar(factor);
+          if (offset.length() > 6 && offset.length() < 140) {
+            this.camera.position.copy(this.target).add(offset);
+          }
+        }, { passive: false });
+      }
+      addEventListener(name, fn) {
+        if (!this.listeners[name]) this.listeners[name] = [];
+        this.listeners[name].push(fn);
+      }
+      emit(name) {
+        (this.listeners[name] || []).forEach(fn => fn());
+      }
+      update() {
+        this.camera.lookAt(this.target);
+      }
+    }
+
+    // =========================================================================
+    // 3. 3D HELPER BUILDERS
+    // =========================================================================
+    function addLabel(text, pos3D, parentGroup, extraClass = '') {
+      const el = document.createElement('div');
+      el.className = 'node-label ' + extraClass;
+      el.textContent = text;
+      document.getElementById('labels-layer').appendChild(el);
+      allLabels.push({ el, pos: pos3D.clone(), group: parentGroup });
+      return el;
+    }
+
+    function registerClickable(mesh, knowledgeKey) {
+      mesh.userData.knowledgeKey = knowledgeKey;
+      clickableMeshes.push(mesh);
+    }
+
+    function createTubeLink(pA, pB, color, radius = 0.08, arcY = 0, opacity = 0.92) {
+      const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+      mid.y += arcY;
+      const curve = new THREE.QuadraticBezierCurve3(pA.clone(), mid, pB.clone());
+      const geo = new THREE.TubeGeometry(curve, 24, radius, 8, false);
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.35,
+        roughness: 0.35,
+        transparent: opacity < 1,
+        opacity
+      });
+      return new THREE.Mesh(geo, mat);
+    }
+
+    function createRouterMesh(color = 0x0284c7, scale = 1) {
+      const grp = new THREE.Group();
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1 * scale, 1.1 * scale, 0.55 * scale, 24),
+        new THREE.MeshStandardMaterial({ color, metalness: 0.45, roughness: 0.3 })
+      );
+      const topRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.75 * scale, 0.06 * scale, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+      );
+      topRing.rotation.x = Math.PI / 2;
+      topRing.position.y = 0.29 * scale;
+      grp.add(cyl, topRing);
+      return grp;
+    }
+
+    function createHouseMesh(roofColor = 0x3b82f6, scale = 1) {
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2 * scale, 1.6 * scale, 2.0 * scale),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 })
+      );
+      body.position.y = 0.8 * scale;
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(1.85 * scale, 1.1 * scale, 4),
+        new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.45 })
+      );
+      roof.rotation.y = Math.PI / 4;
+      roof.position.y = 2.15 * scale;
+      grp.add(body, roof);
+      return grp;
+    }
+
+    function createTowerMesh(color = 0xef4444) {
+      const grp = new THREE.Group();
+      const mast = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.45, 4.2, 6),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, wireframe: true })
+      );
+      mast.position.y = 2.1;
+      const beacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.26, 12, 12),
+        new THREE.MeshBasicMaterial({ color })
+      );
+      beacon.position.y = 4.3;
+      blinkingLEDs.push(beacon);
+      grp.add(mast, beacon);
+      return grp;
+    }
+
+    function createWifiRing(pos, color = 0x38bdf8, maxScale = 2.2) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.35, 0.48, 24),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(pos);
+      ring.userData = { phase: Math.random() * Math.PI * 2, maxScale };
+      animatedRings.push(ring);
+      return ring;
+    }
+
+    function createZonePlatform(x, z, w, d, color) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w, 0.22, d),
+        new THREE.MeshStandardMaterial({
+          color,
+          emissive: color,
+          emissiveIntensity: 0.14,
+          transparent: true,
+          opacity: 0.32,
+          roughness: 0.5
+        })
+      );
+      mesh.position.set(x, -0.12, z);
+      return mesh;
+    }
+
+    // =========================================================================
+    // 4. BUILD MODE 1: EVOLUTION OF INTERNET (5 STEPS)
+    // =========================================================================
+    const M1_NODES = [
+      { name: '🏠 Nhà riêng', color: 0x38bdf8 },
+      { name: '🎓 ĐH Đại Nam', color: 0xf97316 },
+      { name: '🏢 Doanh nghiệp', color: 0xa855f7 },
+      { name: '📡 5G Mobile', color: 0xef4444 },
+      { name: '☕ Quán Café', color: 0x10b981 },
+      { name: '🏥 Bệnh viện', color: 0xec4899 },
+      { name: '🏭 Nhà máy', color: 0xeab308 },
+      { name: '🏙️ Chung cư', color: 0x06b6d4 }
+    ];
+    const M1_POS = [];
+    const M1_ISP_POS = {
+      fpt: new THREE.Vector3(-7, 0.5, -5.5),
+      viettel: new THREE.Vector3(7.5, 0.5, -1.5),
+      vnpt: new THREE.Vector3(-2.5, 0.5, 7.2)
+    };
+
+    function buildMode1() {
+      mode1Group = new THREE.Group();
+      scene.add(mode1Group);
+
+      // Subtle circular ground ring
+      const baseRing = new THREE.Mesh(
+        new THREE.RingGeometry(16.5, 19.5, 64),
+        new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      );
+      baseRing.rotation.x = -Math.PI / 2;
+      baseRing.position.y = 0.01;
+      mode1Group.add(baseRing);
+
+      // 8 Access Networks in a circle (Radius 18)
+      const R = 18;
+      M1_NODES.forEach((n, i) => {
+        const angle = (i / M1_NODES.length) * Math.PI * 2 - Math.PI / 2;
+        const pos = new THREE.Vector3(Math.cos(angle) * R, 0.5, Math.sin(angle) * R);
+        M1_POS.push(pos);
+
+        const pad = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.2, 2.4, 0.3, 24),
+          new THREE.MeshStandardMaterial({ color: n.color, emissive: n.color, emissiveIntensity: 0.25 })
+        );
+        pad.position.set(pos.x, 0.15, pos.z);
+        registerClickable(pad, 'access');
+
+        const house = createHouseMesh(n.color, 0.8);
+        house.position.set(pos.x, 0.3, pos.z);
+        house.traverse(c => { if (c.isMesh) registerClickable(c, 'access'); });
+
+        mode1Group.add(pad, house);
+        addLabel(n.name, new THREE.Vector3(pos.x, 2.9, pos.z), mode1Group);
+      });
+
+      // Step 2 Sub-group: Direct Mesh O(N^2) = 28 links
+      m1Step2Group = new THREE.Group();
+      for (let i = 0; i < M1_POS.length; i++) {
+        for (let j = i + 1; j < M1_POS.length; j++) {
+          m1Step2Group.add(createTubeLink(M1_POS[i], M1_POS[j], 0xf43f5e, 0.055, 0.8, 0.72));
+        }
+      }
+      mode1Group.add(m1Step2Group);
+
+      // Step 3 Sub-group: 1 Single Global ISP O(N)
+      m1Step3Group = new THREE.Group();
+      const singleCenter = new THREE.Vector3(0, 0.8, 0);
+      const singleISP = createRouterMesh(0x10b981, 2.4);
+      singleISP.position.copy(singleCenter);
+      singleISP.traverse(c => { if (c.isMesh) registerClickable(c, 'isp'); });
+      m1Step3Group.add(singleISP);
+      addLabel('🌐 1 ISP Toàn cầu duy nhất (O(N))', new THREE.Vector3(0, 2.7, 0), m1Step3Group, 'badge-zone');
+      M1_POS.forEach(p => {
+        m1Step3Group.add(createTubeLink(p, singleCenter, 0x34d399, 0.08, 1.2, 0.9));
+      });
+      mode1Group.add(m1Step3Group);
+
+      // Step 4 Sub-group: 3 Isolated ISPs (FPT, Viettel, VNPT) + Red Barrier
+      m1Step4Group = new THREE.Group();
+      const ispDefs = [
+        { key: 'fpt', name: 'ISP FPT', color: 0xf97316, nodes: [0, 7, 1] },
+        { key: 'viettel', name: 'ISP Viettel', color: 0xef4444, nodes: [2, 3, 4] },
+        { key: 'vnpt', name: 'ISP VNPT', color: 0x3b82f6, nodes: [5, 6] }
+      ];
+      ispDefs.forEach(isp => {
+        const pos = M1_ISP_POS[isp.key];
+        const r = createRouterMesh(isp.color, 1.65);
+        r.position.copy(pos);
+        r.traverse(c => { if (c.isMesh) registerClickable(c, 'isp'); });
+        m1Step4Group.add(r);
+        addLabel(isp.name, new THREE.Vector3(pos.x, 2.2, pos.z), m1Step4Group);
+        isp.nodes.forEach(idx => {
+          m1Step4Group.add(createTubeLink(M1_POS[idx], pos, isp.color, 0.075, 1.0, 0.9));
+        });
+      });
+
+      // Red Glowing Barrier between FPT & VNPT (visible only in Step 4)
+      m1BarrierMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(5.5, 2.6, 0.18),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.45 })
+      );
+      m1BarrierMesh.position.set(-4.8, 1.3, 0.8);
+      m1BarrierMesh.rotation.y = 0.4;
+      m1Step4Group.add(m1BarrierMesh);
+      addLabel('🚫 Không kết nối giữa các ISP!', new THREE.Vector3(-4.8, 3.0, 0.8), m1Step4Group, 'badge-viettel');
+      mode1Group.add(m1Step4Group);
+
+      // Step 5 Sub-group: Complete Internet (VNIX/IXP connecting 3 ISPs + Global DC)
+      m1Step5Group = new THREE.Group();
+      const vnixPos = new THREE.Vector3(0, 0.8, 0);
+      const vnixMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.0, 2.0, 1.0, 6),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.45 })
+      );
+      vnixMesh.position.copy(vnixPos);
+      registerClickable(vnixMesh, 'vnix');
+      m1Step5Group.add(vnixMesh);
+      addLabel('⚡ VNIX / IXP (Kết nối các ISP)', new THREE.Vector3(0, 2.5, 0), m1Step5Group, 'badge-ixp');
+
+      Object.values(M1_ISP_POS).forEach(p => {
+        m1Step5Group.add(createTubeLink(p, vnixPos, 0xfbbf24, 0.11, 0.8, 0.95));
+      });
+      // Global ISP & Cloud Data Center outside ring
+      const dcPos = new THREE.Vector3(0, 1.0, -27);
+      const dcBox = new THREE.Mesh(
+        new THREE.BoxGeometry(4.2, 3.2, 2.6),
+        new THREE.MeshStandardMaterial({ color: 0x4f46e5, emissive: 0x3730a3, emissiveIntensity: 0.4 })
+      );
+      dcBox.position.copy(dcPos);
+      registerClickable(dcBox, 'datacenter');
+      m1Step5Group.add(dcBox);
+      m1Step5Group.add(createTubeLink(vnixPos, dcPos, 0x22d3ee, 0.11, 2.5, 0.95));
+      addLabel('☁️ Global ISP & Data Center', new THREE.Vector3(0, 3.4, -27), m1Step5Group, 'badge-zone');
+      mode1Group.add(m1Step5Group);
+    }
+
+    const M1_TEXT = {
+      1: {
+        title: 'Bước 1: Các mạng truy nhập rời rạc',
+        desc: 'Mỗi gia đình, trường học (ĐH Đại Nam), doanh nghiệp hay trạm 5G là một mạng riêng lẻ. Nếu chưa có đường nối, chúng không thể trao đổi dữ liệu với nhau.',
+        metric: 'Số kết nối giữa các mạng: 0'
+      },
+      2: {
+        title: 'Bước 2: Kết nối trực tiếp O(N²)',
+        desc: 'Nếu nối dây trực tiếp từng mạng với mọi mạng khác, số đường dây sẽ bùng nổ theo công thức N(N-1)/2. Với hàng triệu mạng trên thế giới, cách này hoàn toàn bất khả thi!',
+        metric: '8 mạng ⇒ 28 dây nối (Độ phức tạp O(N²))'
+      },
+      3: {
+        title: 'Bước 3: 1 ISP Toàn cầu duy nhất O(N)',
+        desc: 'Gom tất cả về 1 nhà mạng trung tâm giúp giảm số kết nối xuống còn O(N). Tuy nhiên trên thực tế không thể có 1 công ty độc quyền vận hành hạ tầng cho cả thế giới.',
+        metric: '8 mạng ⇒ 8 dây nối (Gọn nhưng độc quyền)'
+      },
+      4: {
+        title: 'Bước 4: Nhiều ISP tách biệt',
+        desc: 'Thực tế có nhiều nhà mạng cạnh tranh (Viettel, VNPT, FPT...). Nhưng nếu họ KHÔNG kết nối với nhau, người dùng FPT sẽ bị chặn khi gửi gói tin sang VNPT!',
+        metric: 'Hãy bấm nút đỏ bên dưới để thử gửi gói tin FPT → VNPT'
+      },
+      5: {
+        title: 'Bước 5: Internet = Mạng của các Mạng',
+        desc: 'Các nhà mạng kết nối với nhau qua điểm trao đổi lưu lượng (VNIX / IXP) và nối ra Global ISP / Data Center toàn cầu. Mọi thiết bị ở bất cứ đâu đều liên lạc thông suốt!',
+        metric: 'Trạng thái: Kết nối toàn cầu thông suốt ✅'
+      }
+    };
+
+    function setMode1Step(step) {
+      mode1Step = step;
+      clearPackets();
+      document.getElementById('m1-step-badge').textContent = `Bước ${step} / 5`;
+      document.getElementById('m1-title').textContent = M1_TEXT[step].title;
+      document.getElementById('m1-desc').textContent = M1_TEXT[step].desc;
+      document.getElementById('m1-metric').textContent = M1_TEXT[step].metric;
+      document.getElementById('m1-step4-action').classList.toggle('hidden', step !== 4);
+
+      for (let i = 1; i <= 5; i++) {
+        const btn = document.getElementById('m1-btn-' + i);
+        btn.className = i === step
+          ? 'py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow-md shadow-sky-600/30'
+          : 'py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700';
+      }
+
+      m1Step2Group.visible = (step === 2);
+      m1Step3Group.visible = (step === 3);
+      m1Step4Group.visible = (step === 4 || step === 5);
+      m1BarrierMesh.visible = (step === 4);
+      m1Step5Group.visible = (step === 5);
+
+      if (step === 5) {
+        // Fire celebratory flowing packets across the complete Internet
+        spawnPacket([M1_POS[0], M1_ISP_POS.fpt, new THREE.Vector3(0, 0.8, 0), M1_ISP_POS.vnpt, M1_POS[5]], 0x38bdf8);
+        spawnPacket([M1_POS[3], M1_ISP_POS.viettel, new THREE.Vector3(0, 0.8, 0), new THREE.Vector3(0, 1.0, -27)], 0x10b981);
+      }
+    }
+
+    function fireStep4BlockedPacket() {
+      clearPackets();
+      const barrierHit = new THREE.Vector3(-4.8, 1.0, 0.8);
+      spawnPacket(
+        [M1_POS[0], M1_ISP_POS.fpt, barrierHit, M1_ISP_POS.fpt],
+        0xf43f5e,
+        null,
+        () => {
+          showToast('🚫 Gói tin bị CHẶN! FPT và VNPT chưa kết nối qua VNIX/IXP nên không thể liên lạc.', 'error');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 5. BUILD MODE 2: REAL-WORLD PACKET SIMULATION & CABLE CUT
+    // =========================================================================
+    const M2_POS = {
+      homeFPT:   new THREE.Vector3(-24, 0.8, -10),
+      mobile5G:  new THREE.Vector3(-24, 0.8, -3),
+      campusDN:  new THREE.Vector3(-24, 0.8, 4),
+      cafeWifi:  new THREE.Vector3(-24, 0.8, 11),
+      ispFPT:    new THREE.Vector3(-9, 0.8, -8),
+      ispViettel:new THREE.Vector3(-9, 0.8, 0),
+      ispVNPT:   new THREE.Vector3(-9, 0.8, 8),
+      vnix:      new THREE.Vector3(-4, 0.9, 0),
+      core1:     new THREE.Vector3(5, 0.8, -5),
+      core2:     new THREE.Vector3(5, 0.8, 5),
+      coreMid:   new THREE.Vector3(10, 0.8, 0),
+      core3:     new THREE.Vector3(15, 0.8, -5),
+      core4:     new THREE.Vector3(15, 0.8, 5),
+      dcYoutube: new THREE.Vector3(27, 1.0, -6),
+      srvDaiNam: new THREE.Vector3(27, 1.0, 8)
+    };
+
+    function buildMode2() {
+      mode2Group = new THREE.Group();
+      scene.add(mode2Group);
+
+      // 4 Glowing Zone Platforms
+      mode2Group.add(createZonePlatform(-24, 0.5, 9, 28, 0x0284c7));
+      addLabel('1. Mạng biên (Access)', new THREE.Vector3(-24, 0.4, -15.5), mode2Group, 'badge-zone');
+
+      mode2Group.add(createZonePlatform(-7, 0, 11, 24, 0x7c3aed));
+      addLabel('2. Nhà mạng ISP & VNIX', new THREE.Vector3(-7, 0.4, -13.5), mode2Group, 'badge-zone');
+
+      mode2Group.add(createZonePlatform(10, 0, 15, 18, 0x0f766e));
+      addLabel('3. Mạng lõi Mesh & Cáp biển', new THREE.Vector3(10, 0.4, -10.5), mode2Group, 'badge-zone');
+
+      mode2Group.add(createZonePlatform(27, 1, 8, 22, 0x4f46e5));
+      addLabel('4. Dịch vụ / Data Center', new THREE.Vector3(27, 0.4, -11.5), mode2Group, 'badge-zone');
+
+      // Zone 1 Devices
+      const h = createHouseMesh(0xf97316, 0.85);
+      h.position.copy(M2_POS.homeFPT).setY(0);
+      h.traverse(c => { if (c.isMesh) registerClickable(c, 'access'); });
+      mode2Group.add(h);
+      addLabel('🏠 Nhà riêng (FPT)', new THREE.Vector3(-24, 3.0, -10), mode2Group);
+
+      const tower = createTowerMesh(0xef4444);
+      tower.position.copy(M2_POS.mobile5G).setY(0);
+      tower.traverse(c => { if (c.isMesh) registerClickable(c, 'access'); });
+      mode2Group.add(tower, createWifiRing(new THREE.Vector3(-24, 3.8, -3), 0xef4444, 2.0));
+      addLabel('📡 Trạm 5G (Viettel)', new THREE.Vector3(-24, 4.8, -3), mode2Group);
+
+      const campus = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 2.2, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+      );
+      campus.position.set(-24, 1.1, 4);
+      registerClickable(campus, 'access');
+      mode2Group.add(campus);
+      addLabel('🎓 ĐH Đại Nam (Campus)', new THREE.Vector3(-24, 2.8, 4), mode2Group);
+
+      const cafe = createHouseMesh(0x10b981, 0.8);
+      cafe.position.copy(M2_POS.cafeWifi).setY(0);
+      cafe.traverse(c => { if (c.isMesh) registerClickable(c, 'access'); });
+      mode2Group.add(cafe);
+      addLabel('☕ Quán Café Wi-Fi', new THREE.Vector3(-24, 2.8, 11), mode2Group);
+
+      // Zone 2 ISPs & VNIX
+      [
+        { pos: M2_POS.ispFPT, color: 0xf97316, label: 'ISP FPT' },
+        { pos: M2_POS.ispViettel, color: 0xef4444, label: 'ISP Viettel' },
+        { pos: M2_POS.ispVNPT, color: 0x3b82f6, label: 'ISP VNPT' }
+      ].forEach(i => {
+        const r = createRouterMesh(i.color, 1.3);
+        r.position.copy(i.pos);
+        r.traverse(c => { if (c.isMesh) registerClickable(c, 'isp'); });
+        mode2Group.add(r);
+        addLabel(i.label, new THREE.Vector3(i.pos.x, 2.2, i.pos.z), mode2Group);
+      });
+
+      const vnix = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 1.4, 0.9, 6),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.45 })
+      );
+      vnix.position.copy(M2_POS.vnix);
+      registerClickable(vnix, 'vnix');
+      mode2Group.add(vnix);
+      addLabel('⚡ VNIX / IXP', new THREE.Vector3(-4, 2.3, 0), mode2Group, 'badge-ixp');
+
+      // Zone 1 -> Zone 2 Links
+      mode2Group.add(createTubeLink(M2_POS.homeFPT, M2_POS.ispFPT, 0xf97316, 0.08, 0.8));
+      mode2Group.add(createTubeLink(M2_POS.mobile5G, M2_POS.ispViettel, 0xef4444, 0.08, 0.8));
+      mode2Group.add(createTubeLink(M2_POS.campusDN, M2_POS.ispVNPT, 0x3b82f6, 0.08, 0.8));
+      mode2Group.add(createTubeLink(M2_POS.cafeWifi, M2_POS.ispVNPT, 0x10b981, 0.08, 0.8));
+
+      // ISPs <-> VNIX
+      mode2Group.add(createTubeLink(M2_POS.ispFPT, M2_POS.vnix, 0xfbbf24, 0.09, 0.4));
+      mode2Group.add(createTubeLink(M2_POS.ispViettel, M2_POS.vnix, 0xfbbf24, 0.09, 0.4));
+      mode2Group.add(createTubeLink(M2_POS.ispVNPT, M2_POS.vnix, 0xfbbf24, 0.09, 0.4));
+
+      // Zone 3: 5 Core Routers in Mesh
+      const cores = [M2_POS.core1, M2_POS.core2, M2_POS.coreMid, M2_POS.core3, M2_POS.core4];
+      cores.forEach((p, idx) => {
+        const r = createRouterMesh(0x0ea5e9, 1.15);
+        r.position.copy(p);
+        r.traverse(c => { if (c.isMesh) registerClickable(c, 'core'); });
+        mode2Group.add(r);
+        addLabel('Core R' + (idx + 1), new THREE.Vector3(p.x, 1.9, p.z), mode2Group);
+      });
+
+      // Mesh interconnections
+      const meshPairs = [
+        [M2_POS.ispFPT, M2_POS.core1], [M2_POS.ispViettel, M2_POS.core1], [M2_POS.ispVNPT, M2_POS.core2],
+        [M2_POS.core1, M2_POS.core2], [M2_POS.core1, M2_POS.coreMid], [M2_POS.core2, M2_POS.coreMid],
+        [M2_POS.core1, M2_POS.core3], [M2_POS.core2, M2_POS.core4],
+        [M2_POS.coreMid, M2_POS.core3], [M2_POS.coreMid, M2_POS.core4], [M2_POS.core3, M2_POS.core4]
+      ];
+      meshPairs.forEach(([a, b]) => mode2Group.add(createTubeLink(a, b, 0x38bdf8, 0.075, 0.4)));
+
+      // Glowing Blue Ocean Strip + 2 Submarine Cables (AAG Primary, APG Backup)
+      const ocean = new THREE.Mesh(
+        new THREE.BoxGeometry(8.5, 0.25, 11),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.45, transparent: true, opacity: 0.65 })
+      );
+      ocean.position.set(21, -0.05, -5.5);
+      mode2Group.add(ocean);
+
+      m2CableAAG = createTubeLink(M2_POS.core3, M2_POS.dcYoutube, 0x22d3ee, 0.12, 0.2);
+      registerClickable(m2CableAAG, 'submarine');
+      mode2Group.add(m2CableAAG);
+      addLabel('🌊 Cáp biển AAG (Chính)', new THREE.Vector3(21, 1.2, -7.2), mode2Group);
+
+      m2CableAPG = createTubeLink(M2_POS.core4, M2_POS.dcYoutube, 0x34d399, 0.1, -0.2);
+      registerClickable(m2CableAPG, 'submarine');
+      mode2Group.add(m2CableAPG);
+      addLabel('🌊 Cáp biển APG (Dự phòng)', new THREE.Vector3(21, 1.0, -1.5), mode2Group);
+
+      // Red Warning Marker for Cable Cut (Hidden initially)
+      m2CutMarker = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.7, 0),
+        new THREE.MeshBasicMaterial({ color: 0xef4444 })
+      );
+      m2CutMarker.position.set(21, 1.1, -5.5);
+      m2CutMarker.visible = false;
+      mode2Group.add(m2CutMarker);
+
+      // Domestic link from VNIX -> Server ĐH Đại Nam
+      mode2Group.add(createTubeLink(M2_POS.vnix, M2_POS.srvDaiNam, 0xfbbf24, 0.1, 1.8));
+
+      // Zone 4: Data Center YouTube & Server ĐH Đại Nam
+      const ytDC = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 3.6, 3.0),
+        new THREE.MeshStandardMaterial({ color: 0x4f46e5, emissive: 0x3730a3, emissiveIntensity: 0.4 })
+      );
+      ytDC.position.set(27, 1.8, -6);
+      registerClickable(ytDC, 'datacenter');
+      mode2Group.add(ytDC);
+      addLabel('☁️ Data Center YouTube (Quốc tế)', new THREE.Vector3(27, 4.2, -6), mode2Group);
+
+      const dnSrv = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8, 2.8, 2.4),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.3 })
+      );
+      dnSrv.position.set(27, 1.4, 8);
+      registerClickable(dnSrv, 'datacenter');
+      mode2Group.add(dnSrv);
+      addLabel('🎓 Server ĐH Đại Nam (Nội địa)', new THREE.Vector3(27, 3.4, 8), mode2Group);
+    }
+
+    function toggleCableCut(isCut) {
+      cableCut = isCut;
+      m2CutMarker.visible = isCut;
+      m2CableAAG.material.color.setHex(isCut ? 0xef4444 : 0x22d3ee);
+      m2CableAAG.material.emissive.setHex(isCut ? 0xef4444 : 0x22d3ee);
+      m2CableAAG.material.opacity = isCut ? 0.35 : 0.92;
+      m2CableAAG.material.transparent = true;
+      showToast(
+        isCut
+          ? '✂️ ĐÃ ĐỨT CÁP BIỂN AAG! Lưu lượng quốc tế sẽ tự động chuyển hướng sang tuyến dự phòng APG.'
+          : '✅ Tuyến cáp biển AAG đã được khắc phục và hoạt động bình thường.'
+      );
+    }
+
+    function resetHopInspector() {
+      document.getElementById('m2-hop-list').innerHTML = '';
+      document.getElementById('m2-latency-total').textContent = '0 ms';
+    }
+
+    function addHopLog(label, ms, status = 'OK') {
+      const list = document.getElementById('m2-hop-list');
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-between p-1.5 rounded-lg bg-slate-900/75 border border-slate-700/60';
+      row.innerHTML = `<span class="text-slate-200 font-medium">${label}</span><span class="font-mono-tech text-[10px] ${status === 'REROUTE' ? 'text-amber-300' : 'text-emerald-400'} font-bold">+${ms} ms</span>`;
+      list.appendChild(row);
+      list.scrollTop = list.scrollHeight;
+      document.getElementById('m2-latency-total').textContent = ms + ' ms';
+    }
+
+    function runMode2Scenario(type) {
+      clearPackets();
+      resetHopInspector();
+      if (type === 'youtube') {
+        const route = cableCut
+          ? [
+              { pos: M2_POS.homeFPT, label: '🏠 Nhà riêng (FPT)', ms: 2 },
+              { pos: M2_POS.ispFPT, label: 'ISP FPT Gateway', ms: 6 },
+              { pos: M2_POS.core1, label: 'Core Router R1', ms: 12 },
+              { pos: M2_POS.coreMid, label: 'Core R3 (Đổi đường!)', ms: 20, status: 'REROUTE' },
+              { pos: M2_POS.core4, label: 'Core R5 → Cáp dự phòng APG', ms: 48, status: 'REROUTE' },
+              { pos: M2_POS.dcYoutube, label: '☁️ Data Center YouTube (Đích)', ms: 72, status: 'REROUTE' }
+            ]
+          : [
+              { pos: M2_POS.homeFPT, label: '🏠 Nhà riêng (FPT)', ms: 2 },
+              { pos: M2_POS.ispFPT, label: 'ISP FPT Gateway', ms: 6 },
+              { pos: M2_POS.core1, label: 'Core Router R1', ms: 11 },
+              { pos: M2_POS.core3, label: 'Core R4 → Cáp biển AAG', ms: 34 },
+              { pos: M2_POS.dcYoutube, label: '☁️ Data Center YouTube (Đích)', ms: 48 }
+            ];
+        spawnPacket(route.map(r => r.pos), cableCut ? 0xf59e0b : 0x38bdf8, (idx) => {
+          const item = route[idx];
+          if (item) addHopLog(item.label, item.ms, item.status);
+        }, () => showToast(cableCut ? '✅ Đã đến YouTube qua tuyến dự phòng APG (72 ms)!' : '✅ Đã đến YouTube qua cáp biển AAG (48 ms)!'));
+      } else if (type === 'dainam') {
+        const route = [
+          { pos: M2_POS.mobile5G, label: '📡 Trạm 5G Viettel', ms: 3 },
+          { pos: M2_POS.ispViettel, label: 'ISP Viettel', ms: 6 },
+          { pos: M2_POS.vnix, label: '⚡ Trạm VNIX (Peering nội địa)', ms: 9 },
+          { pos: M2_POS.srvDaiNam, label: '🎓 Server ĐH Đại Nam (Đích)', ms: 12 }
+        ];
+        spawnPacket(route.map(r => r.pos), 0xfbbf24, (idx) => {
+          const item = route[idx];
+          if (item) addHopLog(item.label, item.ms);
+        }, () => showToast('⚡ Tốc độ cực nhanh! Gói tin đi nội địa qua VNIX chỉ mất 12 ms.'));
+      } else if (type === 'multipath') {
+        addHopLog('☕ Quán Café gửi 3 gói tin song song...', 2);
+        const p1 = [M2_POS.cafeWifi, M2_POS.ispVNPT, M2_POS.core2, M2_POS.core1, M2_POS.core3, M2_POS.dcYoutube];
+        const p2 = [M2_POS.cafeWifi, M2_POS.ispVNPT, M2_POS.core2, M2_POS.coreMid, M2_POS.core4, M2_POS.dcYoutube];
+        const p3 = [M2_POS.cafeWifi, M2_POS.ispVNPT, M2_POS.core2, M2_POS.core4, M2_POS.dcYoutube];
+        spawnPacket(p1, 0x38bdf8, (i) => { if (i === 3) addHopLog('Gói #1: Đi tuyến trên (Core R1 → R4)', 26); });
+        setTimeout(() => spawnPacket(p2, 0x10b981, (i) => { if (i === 3) addHopLog('Gói #2: Đi tuyến giữa (Core R3 → R5)', 31); }), 300);
+        setTimeout(() => spawnPacket(p3, 0xf59e0b, (i) => { if (i === 3) addHopLog('Gói #3: Đi tuyến dưới (Core R2 → R5)', 29); }, () => {
+          addHopLog('☁️ Data Center ghép đủ 3 gói tin!', 45);
+          showToast('🔀 Hoàn tất Packet Switching: 3 gói tin đi 3 đường khác nhau đều tới đích!');
+        }), 600);
+      }
+    }
+
+    // =========================================================================
+    // 6. BUILD MODE 3: REAL-WORLD FTTH WIRING (HOME -> POLE -> VIETTEL -> NET)
+    // =========================================================================
+    const M3_POS = {
+      laptop:    new THREE.Vector3(-35.2, 1.35, -0.5),
+      ont:       new THREE.Vector3(-33.0, 1.35, -0.5),
+      atb:       new THREE.Vector3(-31.2, 1.8, -0.5),
+      nb1:       new THREE.Vector3(-30.0, 2.2, -10.0),
+      nb2:       new THREE.Vector3(-30.0, 2.2, 10.0),
+      nap:       new THREE.Vector3(-18.0, 4.4, 0.0),
+      poleBase:  new THREE.Vector3(-18.0, 0.0, 0.0),
+      manholeIn: new THREE.Vector3(-18.0, -1.5, 0.0),
+      manhole:   new THREE.Vector3(-6.0, -1.5, 0.0),
+      fdt:       new THREE.Vector3(5.0, 1.2, 0.0),
+      fdtUnder:  new THREE.Vector3(5.0, -1.5, 0.0),
+      popUnder:  new THREE.Vector3(18.5, -1.5, 0.0),
+      odf:       new THREE.Vector3(18.5, 1.6, 0.0),
+      olt:       new THREE.Vector3(21.0, 1.6, 0.0),
+      bras:      new THREE.Vector3(23.5, 1.6, 0.0),
+      core:      new THREE.Vector3(26.0, 1.6, 0.0),
+      vnix:      new THREE.Vector3(33.5, 1.2, -10.0),
+      dainam:    new THREE.Vector3(41.5, 1.6, -10.0),
+      cls:       new THREE.Vector3(33.5, 1.3, 10.0),
+      seaMid:    new THREE.Vector3(37.5, -1.0, 10.0),
+      youtube:   new THREE.Vector3(42.0, 1.8, 10.0)
+    };
+
+    function buildMode3() {
+      mode3Group = new THREE.Group();
+      scene.add(mode3Group);
+
+      // 1. Gray Asphalt Street + Lane Markings + Sidewalk
+      const road = new THREE.Mesh(
+        new THREE.PlaneGeometry(86, 8.5),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+      );
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(2, 0.01, 4.8);
+      mode3Group.add(road);
+
+      for (let x = -36; x <= 38; x += 5) {
+        const dash = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.4, 0.24),
+          new THREE.MeshBasicMaterial({ color: 0x94a3b8 })
+        );
+        dash.rotation.x = -Math.PI / 2;
+        dash.position.set(x, 0.03, 4.8);
+        mode3Group.add(dash);
+      }
+
+      // Translucent sidewalk & underground soil cutaway along Z = 0
+      const sidewalk = new THREE.Mesh(
+        new THREE.BoxGeometry(62, 0.16, 4.2),
+        new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.5 })
+      );
+      sidewalk.position.set(-2, 0.08, 0);
+      mode3Group.add(sidewalk);
+
+      const soilCutaway = new THREE.Mesh(
+        new THREE.BoxGeometry(44, 2.2, 2.6),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.45, depthWrite: false })
+      );
+      soilCutaway.position.set(2, -1.15, 0);
+      mode3Group.add(soilCutaway);
+
+      // 2. Main Cutaway House (X = -34)
+      const hFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(6.8, 0.2, 5.4),
+        new THREE.MeshStandardMaterial({ color: 0x475569 })
+      );
+      hFloor.position.set(-34, 0.1, -0.5);
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0, transparent: true, opacity: 0.22, side: THREE.DoubleSide
+      });
+      const bWall = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.6, 0.15), wallMat);
+      bWall.position.set(-34, 1.9, -3.2);
+      const lWall = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3.6, 5.4), wallMat);
+      lWall.position.set(-37.4, 1.9, -0.5);
+      const rWall = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3.6, 5.4), wallMat);
+      rWall.position.set(-30.6, 1.9, -0.5);
+      const hRoof = new THREE.Mesh(
+        new THREE.ConeGeometry(5.2, 1.8, 4),
+        new THREE.MeshStandardMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.5 })
+      );
+      hRoof.rotation.y = Math.PI / 4;
+      hRoof.position.set(-34, 4.6, -0.5);
+      mode3Group.add(hFloor, bWall, lWall, rWall, hRoof);
+      addLabel('🏠 Nhà của bạn (Cắt lớp)', new THREE.Vector3(-34, 5.6, -0.5), mode3Group, 'badge-zone');
+
+      // Desk + Laptop
+      const desk = new THREE.Mesh(
+        new THREE.BoxGeometry(4.0, 0.14, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x92400e })
+      );
+      desk.position.set(-34.2, 1.0, -0.5);
+      const lapBase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.08, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6 })
+      );
+      lapBase.position.set(M3_POS.laptop.x, 1.12, M3_POS.laptop.z);
+      const lapScreen = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.62, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 0.55 })
+      );
+      lapScreen.position.set(M3_POS.laptop.x, 1.44, M3_POS.laptop.z - 0.3);
+      lapScreen.rotation.x = -0.2;
+      registerClickable(lapScreen, 'ftth_wifi');
+      mode3Group.add(desk, lapBase, lapScreen);
+
+      // White Wi-Fi Modem ONT with Blinking LEDs
+      const ont = new THREE.Mesh(
+        new THREE.BoxGeometry(1.0, 0.3, 0.7),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+      );
+      ont.position.copy(M3_POS.ont);
+      registerClickable(ont, 'ftth_ont');
+      const led = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e })
+      );
+      led.position.set(M3_POS.ont.x, M3_POS.ont.y + 0.05, M3_POS.ont.z + 0.36);
+      blinkingLEDs.push(led);
+      mode3Group.add(ont, led, createWifiRing(new THREE.Vector3(M3_POS.ont.x, 2.0, M3_POS.ont.z), 0x38bdf8, 1.8));
+      addLabel('📶 Modem ONT Wi-Fi', new THREE.Vector3(M3_POS.ont.x, 2.5, M3_POS.ont.z), mode3Group);
+
+      // Bright YELLOW Fiber Patch Cord -> Wall Socket ATB
+      const atb = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.48, 0.2),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfacc15, emissiveIntensity: 0.3 })
+      );
+      atb.position.copy(M3_POS.atb);
+      registerClickable(atb, 'ftth_ont');
+      mode3Group.add(atb);
+      mode3Group.add(createTubeLink(M3_POS.ont, M3_POS.atb, 0xfacc15, 0.055, 0.25));
+      addLabel('🔌 Ổ quang ATB (Dây nhảy vàng)', new THREE.Vector3(M3_POS.atb.x, 2.8, M3_POS.atb.z + 0.8), mode3Group);
+
+      // 3. 2 Neighbor Houses (X = -30, Z = -10 and Z = +10)
+      [
+        { pos: M3_POS.nb1, color: 0x10b981, label: '🏠 Hàng xóm 1 (GPON)' },
+        { pos: M3_POS.nb2, color: 0xa855f7, label: '🏠 Hàng xóm 2 (GPON)' }
+      ].forEach(nb => {
+        const nh = createHouseMesh(nb.color, 1.15);
+        nh.position.set(nb.pos.x, 0, nb.pos.z);
+        mode3Group.add(nh);
+        mode3Group.add(createTubeLink(nb.pos, M3_POS.nap, 0x334155, 0.055, -0.7));
+        addLabel(nb.label, new THREE.Vector3(nb.pos.x, 3.6, nb.pos.z), mode3Group);
+      });
+
+      // Black Drop Cable 1FO with Catenary Sag from Main House ATB -> Pole NAP
+      const dropCable = createTubeLink(M3_POS.atb, M3_POS.nap, 0x1e293b, 0.075, -0.9);
+      registerClickable(dropCable, 'ftth_drop');
+      mode3Group.add(dropCable);
+      addLabel('Cáp thuê bao 1FO (Ngoài trời)', new THREE.Vector3(-24.5, 3.3, -0.5), mode3Group);
+
+      // 4. Concrete Utility Pole (X = -18) + NAP Splitter 1:8
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.36, 6.8, 12),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 })
+      );
+      pole.position.set(-18, 3.4, 0);
+      const crossArm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.2, 0.22, 2.6),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5 })
+      );
+      crossArm.position.set(-18, 6.0, 0);
+      const napBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 0.95, 0.55),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 0.4 })
+      );
+      napBox.position.copy(M3_POS.nap);
+      registerClickable(napBox, 'ftth_nap');
+      mode3Group.add(pole, crossArm, napBox);
+      addLabel('📦 Hộp NAP Cột điện (Splitter 1:8)', new THREE.Vector3(-18, 6.8, 0), mode3Group, 'badge-ixp');
+
+      // 5. Underground Conduit & Cutaway Manhole (X = -6)
+      mode3Group.add(createTubeLink(M3_POS.nap, M3_POS.manholeIn, 0x0ea5e9, 0.095, 0));
+      mode3Group.add(createTubeLink(M3_POS.manholeIn, M3_POS.manhole, 0xf97316, 0.13, 0)); // Orange HDPE Duct
+
+      const manholeFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 1.8, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0x475569, wireframe: true })
+      );
+      manholeFrame.position.copy(M3_POS.manhole);
+      const glassCover = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+      );
+      glassCover.rotation.x = -Math.PI / 2;
+      glassCover.position.set(-6, 0.18, 0);
+      const spliceBox = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, 1.1, 12),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0xf97316, emissiveIntensity: 0.45 })
+      );
+      spliceBox.rotation.z = Math.PI / 2;
+      spliceBox.position.copy(M3_POS.manhole);
+      registerClickable(spliceBox, 'ftth_manhole');
+      mode3Group.add(manholeFrame, glassCover, spliceBox);
+      addLabel('🕳️ Hố ga cáp ngầm (Ống HDPE)', new THREE.Vector3(-6, 1.1, 0), mode3Group);
+
+      // 6. Outdoor FDT Cabinet (X = +5)
+      mode3Group.add(createTubeLink(M3_POS.manhole, M3_POS.fdtUnder, 0xf97316, 0.13, 0));
+      mode3Group.add(createTubeLink(M3_POS.fdtUnder, M3_POS.fdt, 0x0ea5e9, 0.1, 0));
+
+      const fdtCab = new THREE.Mesh(
+        new THREE.BoxGeometry(1.7, 2.3, 1.3),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.45, roughness: 0.35 })
+      );
+      fdtCab.position.set(5, 1.25, 0);
+      const fdtStripe = new THREE.Mesh(
+        new THREE.BoxGeometry(1.74, 0.28, 1.34),
+        new THREE.MeshBasicMaterial({ color: 0xdc2626 })
+      );
+      fdtStripe.position.set(5, 2.15, 0);
+      registerClickable(fdtCab, 'ftth_fdt');
+      mode3Group.add(fdtCab, fdtStripe);
+      addLabel('🗄️ Tủ phối quang FDT (Viettel)', new THREE.Vector3(5, 3.0, 0), mode3Group);
+
+      // Heavy Feeder 96FO Trunk Underground -> POP Viettel
+      mode3Group.add(createTubeLink(M3_POS.fdtUnder, M3_POS.popUnder, 0xf97316, 0.16, 0));
+      mode3Group.add(createTubeLink(M3_POS.popUnder, M3_POS.odf, 0xf97316, 0.13, 0));
+      addLabel('🟠 Cáp quang trục 96FO (Ngầm)', new THREE.Vector3(11.8, -0.4, 0), mode3Group);
+
+      // 7. Cutaway Trạm POP Viettel (X = +18 to +26) with 4 Racks
+      const popFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(10.6, 0.24, 6.2),
+        new THREE.MeshStandardMaterial({ color: 0x334155 })
+      );
+      popFloor.position.set(22.2, 0.12, 0);
+      const popGlass = new THREE.Mesh(
+        new THREE.BoxGeometry(10.6, 4.2, 6.2),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+      );
+      popGlass.position.set(22.2, 2.25, 0);
+      const popRoof = new THREE.Mesh(
+        new THREE.BoxGeometry(10.8, 0.65, 6.4),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.35 })
+      );
+      popRoof.position.set(22.2, 4.55, 0);
+      mode3Group.add(popFloor, popGlass, popRoof);
+      addLabel('🏢 TRẠM POP VIETTEL (Phòng máy lạnh)', new THREE.Vector3(22.2, 5.6, 0), mode3Group, 'badge-viettel');
+
+      const racks = [
+        { pos: M3_POS.odf, color: 0xf97316, label: '1. ODF', key: 'ftth_odf' },
+        { pos: M3_POS.olt, color: 0x10b981, label: '2. OLT', key: 'ftth_olt' },
+        { pos: M3_POS.bras, color: 0xa855f7, label: '3. BRAS/BNG', key: 'ftth_olt' },
+        { pos: M3_POS.core, color: 0x0ea5e9, label: '4. Core Router', key: 'ftth_core' }
+      ];
+      racks.forEach((rk, i) => {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.3, 2.9, 1.6),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.3 })
+        );
+        mesh.position.set(rk.pos.x, 1.55, rk.pos.z);
+        registerClickable(mesh, rk.key);
+        const topBar = new THREE.Mesh(
+          new THREE.BoxGeometry(1.34, 0.24, 1.64),
+          new THREE.MeshBasicMaterial({ color: rk.color })
+        );
+        topBar.position.set(rk.pos.x, 2.9, rk.pos.z);
+        mode3Group.add(mesh, topBar);
+        addLabel(rk.label, new THREE.Vector3(rk.pos.x, 3.55, i % 2 === 0 ? 0.9 : -0.9), mode3Group);
+        if (i < racks.length - 1) {
+          mode3Group.add(createTubeLink(rk.pos, racks[i + 1].pos, 0x38bdf8, 0.065, 0.35));
+        }
+      });
+
+      // 8. 2 Branches out to Internet (X = +33 to +42)
+      // Domestic Branch (Z = -10): VNIX -> ĐH Đại Nam
+      const vnixHex = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 1.4, 1.0, 6),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.45 })
+      );
+      vnixHex.position.copy(M3_POS.vnix);
+      registerClickable(vnixHex, 'vnix');
+      mode3Group.add(vnixHex);
+      mode3Group.add(createTubeLink(M3_POS.core, M3_POS.vnix, 0xfbbf24, 0.11, 0.6));
+      addLabel('⚡ Trạm VNIX (Nội địa)', new THREE.Vector3(33.5, 2.7, -10), mode3Group, 'badge-ixp');
+
+      const dnSrv = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8, 3.0, 2.4),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+      );
+      dnSrv.position.copy(M3_POS.dainam);
+      registerClickable(dnSrv, 'datacenter');
+      mode3Group.add(dnSrv);
+      mode3Group.add(createTubeLink(M3_POS.vnix, M3_POS.dainam, 0xfbbf24, 0.11, 0.6));
+      addLabel('🎓 Server ĐH Đại Nam', new THREE.Vector3(41.5, 3.7, -10), mode3Group);
+
+      // International Branch (Z = +10): CLS -> Ocean Strip -> YouTube DC
+      const clsBox = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 2.4, 2.4),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 })
+      );
+      clsBox.position.copy(M3_POS.cls);
+      registerClickable(clsBox, 'ftth_cls');
+      mode3Group.add(clsBox);
+      mode3Group.add(createTubeLink(M3_POS.core, M3_POS.cls, 0x22d3ee, 0.11, 0.6));
+      addLabel('🏖️ Trạm cập bờ CLS', new THREE.Vector3(33.5, 3.2, 10), mode3Group);
+
+      const sea = new THREE.Mesh(
+        new THREE.BoxGeometry(6.5, 1.6, 5.5),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, transparent: true, opacity: 0.38, roughness: 0.1 })
+      );
+      sea.position.set(37.5, -0.7, 10);
+      mode3Group.add(sea);
+      mode3Group.add(createTubeLink(M3_POS.cls, M3_POS.seaMid, 0x22d3ee, 0.12, 0));
+      mode3Group.add(createTubeLink(M3_POS.seaMid, M3_POS.youtube, 0x22d3ee, 0.12, 0));
+      addLabel('🌊 Cáp quang biển', new THREE.Vector3(37.5, 1.0, 10), mode3Group);
+
+      const ytDC = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8, 3.4, 2.6),
+        new THREE.MeshStandardMaterial({ color: 0x4f46e5, emissive: 0x3730a3, emissiveIntensity: 0.4 })
+      );
+      ytDC.position.copy(M3_POS.youtube);
+      registerClickable(ytDC, 'datacenter');
+      mode3Group.add(ytDC);
+      addLabel('☁️ Data Center YouTube', new THREE.Vector3(42.0, 4.1, 10), mode3Group);
+    }
+
+    // 10 Clear Teaching Stages for Mode 3
+    function getMode3Stages() {
+      const destStage = mode3Dest === 'dainam'
+        ? { pos: M3_POS.dainam, hop: '10. Trạm VNIX → Server ĐH Đại Nam', medium: 'Cáp quang Peering VNIX (Nội địa)', wave: '100GbE DWDM', power: '0 dBm (Ping 11ms)', key: 'vnix' }
+        : { pos: M3_POS.youtube, hop: '10. Trạm CLS → Cáp biển → YouTube DC', medium: 'Cáp quang biển xuyên đại dương', wave: '1550nm DWDM', power: '0 dBm (Ping 52ms)', key: 'ftth_cls' };
+
+      return [
+        { pos: M3_POS.laptop, hop: '1. Thiết bị đầu cuối & Wi-Fi 5GHz', medium: 'Sóng vô tuyến Wi-Fi (802.11ax)', wave: 'RF 5 GHz', power: '-42 dBm', key: 'ftth_wifi' },
+        { pos: M3_POS.ont, hop: '2. Modem Quang ONT & Ổ quang ATB', medium: 'Dây nhảy quang màu vàng (SC/APC)', wave: '1310nm UP / 1490nm DN', power: '+2.5 dBm', key: 'ftth_ont' },
+        { pos: new THREE.Vector3(-24.5, 2.6, -0.3), hop: '3. Cáp quang thuê bao 1FO ra cột điện', medium: 'Cáp quang thuê bao 1FO ngoài trời', wave: 'Laser 1310nm UP', power: '-4.2 dBm', key: 'ftth_drop' },
+        { pos: M3_POS.nap, hop: '4. Hộp tập điểm NAP (Splitter 1:8)', medium: 'Bộ chia quang thụ động 1:8 trên cột điện', wave: 'TDMA 1310nm', power: '-14.8 dBm', key: 'ftth_nap' },
+        { pos: M3_POS.manhole, hop: '5. Hố ga / Cống bể cáp quang ngầm', medium: 'Cáp phân phối 24FO trong ống HDPE', wave: 'Laser 1310nm UP', power: '-16.2 dBm', key: 'ftth_manhole' },
+        { pos: M3_POS.fdt, hop: '6. Tủ phối quang ngoài trời FDT', medium: 'Splitter cấp 1 → Cáp quang trục 96FO', wave: 'Laser 1310nm UP', power: '-21.0 dBm', key: 'ftth_fdt' },
+        { pos: M3_POS.odf, hop: '7. Cáp trục 96FO vào Tủ ODF (Viettel)', medium: 'Cáp trục 96FO ngầm → Giá phối quang ODF', wave: 'Laser 1310nm UP', power: '-22.5 dBm', key: 'ftth_odf' },
+        { pos: M3_POS.olt, hop: '8. Thiết bị OLT & BRAS / BNG Viettel', medium: 'Chuyển Quang → Điện & Xác thực PPPoE', wave: 'Ethernet 100GbE', power: '0 dBm (Gói 300Mbps)', key: 'ftth_olt' },
+        { pos: M3_POS.core, hop: '9. Core Router Viettel (Định tuyến BGP)', medium: 'Cáp quang lõi Backbone Viettel', wave: 'DWDM 100Gbps', power: '0 dBm (Ping 5ms)', key: 'ftth_core' },
+        destStage
+      ];
+    }
+
+    function updateMode3Telemetry(stage, idx) {
+      document.getElementById('m3-tel-step').textContent = `Chặng ${idx} / 10`;
+      document.getElementById('m3-stage-badge').textContent = `${idx} / 10`;
+      document.getElementById('m3-tel-hop').textContent = stage.hop;
+      document.getElementById('m3-tel-medium').textContent = stage.medium;
+      document.getElementById('m3-tel-wave').textContent = stage.wave;
+      document.getElementById('m3-tel-power').textContent = stage.power;
+    }
+
+    function setMode3Dest(dest) {
+      mode3Dest = dest;
+      const bDN = document.getElementById('m3-dest-dainam');
+      const bYT = document.getElementById('m3-dest-youtube');
+      if (dest === 'dainam') {
+        bDN.className = 'py-2 px-2.5 rounded-xl text-left text-xs font-bold border border-amber-500/60 bg-amber-500/20 text-amber-200 transition';
+        bYT.className = 'py-2 px-2.5 rounded-xl text-left text-xs font-bold border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-cyan-400/60 transition';
+      } else {
+        bYT.className = 'py-2 px-2.5 rounded-xl text-left text-xs font-bold border border-cyan-500/60 bg-cyan-500/20 text-cyan-200 transition';
+        bDN.className = 'py-2 px-2.5 rounded-xl text-left text-xs font-bold border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-amber-400/60 transition';
+      }
+      clearPackets();
+      followPacket = null;
+    }
+
+    function startMode3Auto() {
+      clearPackets();
+      closeKnowledgeCard();
+      const waypoints = [
+        M3_POS.laptop, M3_POS.ont, M3_POS.atb, M3_POS.nap,
+        M3_POS.manholeIn, M3_POS.manhole, M3_POS.fdtUnder, M3_POS.fdt,
+        M3_POS.fdtUnder, M3_POS.popUnder, M3_POS.odf, M3_POS.olt, M3_POS.bras, M3_POS.core
+      ];
+      if (mode3Dest === 'dainam') {
+        waypoints.push(M3_POS.vnix, M3_POS.dainam);
+      } else {
+        waypoints.push(M3_POS.cls, M3_POS.seaMid, M3_POS.youtube);
+      }
+
+      const stages = getMode3Stages();
+      const pkt = spawnPacket(
+        waypoints,
+        0x38bdf8,
+        (wpIdx) => {
+          const stIdx = Math.min(9, Math.floor((wpIdx / (waypoints.length - 1)) * 9));
+          updateMode3Telemetry(stages[stIdx], stIdx + 1);
+        },
+        () => {
+          followPacket = null;
+          updateMode3Telemetry(stages[9], 10);
+          showToast(mode3Dest === 'dainam' ? '✅ Gói tin đã tới Server ĐH Đại Nam qua VNIX!' : '✅ Gói tin đã tới Data Center YouTube qua Cáp biển!');
+        },
+        true
+      );
+      followPacket = pkt;
+      updateMode3Telemetry(stages[0], 1);
+    }
+
+    function stepMode3(delta) {
+      followPacket = null;
+      clearPackets();
+      const stages = getMode3Stages();
+      mode3StageIdx = Math.max(1, Math.min(10, mode3StageIdx + delta));
+      const st = stages[mode3StageIdx - 1];
+      updateMode3Telemetry(st, mode3StageIdx);
+      showKnowledgeCard(st.key);
+
+      // Glowing static marker on current equipment
+      const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.0 })
+      );
+      marker.position.copy(st.pos);
+      packetsGroup.add(marker);
+      activePackets.push({ mesh: marker, staticMarker: true });
+
+      moveCamera(new THREE.Vector3(st.pos.x + 2.5, Math.max(st.pos.y + 5.0, 4.0), st.pos.z + 10.5), st.pos);
+    }
+
+    function toggleGPON(enabled) {
+      gponEnabled = enabled;
+      if (enabled) {
+        showToast('👁 Đang bật ghép kênh GPON: 3 nhà cùng gửi xung quang hội tụ vào hộp NAP (1:8) về OLT!');
+      }
+    }
+
+    function spawnGPONBurst() {
+      const common = [M3_POS.nap, M3_POS.manholeIn, M3_POS.manhole, M3_POS.fdtUnder, M3_POS.popUnder, M3_POS.odf, M3_POS.olt];
+      spawnPacket([M3_POS.ont, M3_POS.atb, ...common], 0x38bdf8, null, null, true);
+      setTimeout(() => { if (currentMode === 3 && gponEnabled) spawnPacket([M3_POS.nb1, ...common], 0x10b981, null, null, true); }, 250);
+      setTimeout(() => { if (currentMode === 3 && gponEnabled) spawnPacket([M3_POS.nb2, ...common], 0xf59e0b, null, null, true); }, 500);
+    }
+
+    // =========================================================================
+    // 7. PACKET ENGINE & UI CONTROLS
+    // =========================================================================
+    function spawnPacket(points, color = 0x38bdf8, onHop = null, onDone = null, flatPath = false) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 16, 16),
+        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.0 })
+      );
+      mesh.position.copy(points[0]);
+      packetsGroup.add(mesh);
+      const pkt = { mesh, points, seg: 0, t: 0, onHop, onDone, flatPath };
+      activePackets.push(pkt);
+      if (onHop) onHop(0);
+      return pkt;
+    }
+
+    function clearPackets() {
+      for (let i = activePackets.length - 1; i >= 0; i--) {
+        packetsGroup.remove(activePackets[i].mesh);
+      }
+      activePackets.length = 0;
+    }
+
+    function moveCamera(pos, target) {
+      camLerp.pos.copy(pos);
+      camLerp.target.copy(target);
+      camLerp.active = true;
+    }
+
+    function resetCamera() {
+      followPacket = null;
+      if (currentMode === 1) moveCamera(new THREE.Vector3(0, 32, 34), new THREE.Vector3(0, 0, -2));
+      if (currentMode === 2) moveCamera(new THREE.Vector3(2, 28, 38), new THREE.Vector3(2, 0, 0));
+      if (currentMode === 3) moveCamera(new THREE.Vector3(0, 22, 42), new THREE.Vector3(0, 1, 0));
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      clearPackets();
+      followPacket = null;
+      closeKnowledgeCard();
+
+      // Update Top Tabs
+      for (let i = 1; i <= 3; i++) {
+        const tab = document.getElementById('tab-mode' + i);
+        tab.className = i === mode
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold transition bg-sky-600 text-white shadow-md shadow-sky-600/30'
+          : 'px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:bg-slate-800 hover:text-white';
+        document.getElementById('ctrl-mode' + i).classList.toggle('hidden', i !== mode);
+      }
+
+      // Toggle Telemetry Panel
+      const telPanel = document.getElementById('telemetry-panel');
+      telPanel.classList.toggle('hidden', mode === 1);
+      document.getElementById('tel-mode2').classList.toggle('hidden', mode !== 2);
+      document.getElementById('tel-mode3').classList.toggle('hidden', mode !== 3);
+
+      // Toggle 3D Scene Groups
+      mode1Group.visible = (mode === 1);
+      mode2Group.visible = (mode === 2);
+      mode3Group.visible = (mode === 3);
+
+      if (mode === 1) setMode1Step(mode1Step);
+      resetCamera();
+    }
+
+    function togglePresentation() {
+      document.body.classList.toggle('presentation-mode');
+      const active = document.body.classList.contains('presentation-mode');
+      document.getElementById('btn-presentation').textContent = active ? '✕ Thoát trình chiếu' : '🖥️ Trình chiếu';
+    }
+
+    function showKnowledgeCard(key) {
+      const data = KNOWLEDGE[key];
+      if (!data) return;
+      document.getElementById('kc-cat').textContent = data.cat;
+      document.getElementById('kc-title').textContent = data.title;
+      document.getElementById('kc-desc').textContent = data.desc;
+      document.getElementById('kc-extra').textContent = '💡 ' + data.extra;
+      document.getElementById('knowledge-card').classList.remove('hidden');
+    }
+
+    function closeKnowledgeCard() {
+      document.getElementById('knowledge-card').classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-box');
+      const content = document.getElementById('toast-content');
+      content.textContent = msg;
+      content.className = type === 'error'
+        ? 'glass-panel px-4 py-2.5 rounded-xl text-xs font-semibold text-rose-100 bg-rose-950/90 border-rose-500/70 shadow-xl'
+        : 'glass-panel px-4 py-2.5 rounded-xl text-xs font-semibold text-white border-sky-400/50 shadow-xl';
+      box.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { box.style.opacity = '0'; }, 3800);
+    }
+
+    // =========================================================================
+    // 8. INITIALIZATION & ANIMATION LOOP
+    // =========================================================================
+    function init3D() {
+      try {
+        if (typeof THREE === 'undefined') {
+          throw new Error('Không thể tải thư viện Three.js từ CDN. Vui lòng kiểm tra kết nối mạng.');
+        }
+
+        const container = document.getElementById('canvas-container');
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b1220);
+        scene.fog = new THREE.FogExp2(0x0b1220, 0.0065);
+
+        camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 300);
+        camera.position.set(0, 32, 34);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        container.appendChild(renderer.domElement);
+
+        // OrbitControls with Safe Fallback
+        if (typeof THREE.OrbitControls === 'function') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.07;
+          controls.maxPolarAngle = Math.PI / 2 - 0.04;
+          controls.minDistance = 6;
+          controls.maxDistance = 120;
+        } else {
+          controls = new FallbackControls(camera, renderer.domElement);
+        }
+
+        controls.addEventListener('start', () => {
+          camLerp.active = false;
+          followPacket = null;
+        });
+
+        // Bright & Crisp Lighting
+        scene.add(new THREE.AmbientLight(0xcbd5e1, 0.75));
+        scene.add(new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.65));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+        dirLight.position.set(25, 45, 30);
+        scene.add(dirLight);
+
+        // Subtle Ground Grid
+        const grid = new THREE.GridHelper(130, 52, 0x1e3a5f, 0x111c30);
+        grid.position.y = -0.25;
+        scene.add(grid);
+
+        packetsGroup = new THREE.Group();
+        scene.add(packetsGroup);
+
+        // Build all 3 Modes
+        buildMode1();
+        buildMode2();
+        buildMode3();
+
+        // Raycaster for Clicking 3D Equipment
+        raycaster = new THREE.Raycaster();
+        mouse = new THREE.Vector2();
+        let downPos = { x: 0, y: 0 };
+        renderer.domElement.addEventListener('mousedown', e => { downPos = { x: e.clientX, y: e.clientY }; });
+        renderer.domElement.addEventListener('mouseup', e => {
+          if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+          mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+          mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+          raycaster.setFromCamera(mouse, camera);
+          const visibleTargets = clickableMeshes.filter(m => {
+            let obj = m;
+            while (obj) { if (!obj.visible) return false; obj = obj.parent; }
+            return true;
+          });
+          const hits = raycaster.intersectObjects(visibleTargets, false);
+          if (hits.length > 0 && hits[0].object.userData.knowledgeKey) {
+            showKnowledgeCard(hits[0].object.userData.knowledgeKey);
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        clock = new THREE.Clock();
+        switchMode(1);
+        animate();
+      } catch (err) {
+        console.error(err);
+        document.getElementById('error-msg').textContent = err.message || 'Lỗi WebGL không xác định.';
+        document.getElementById('error-banner').classList.remove('hidden');
+      }
+    }
+
+    function updateLabels() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const proj = new THREE.Vector3();
+
+      for (let i = 0; i < allLabels.length; i++) {
+        const item = allLabels[i];
+        // Check full parent visibility chain
+        let vis = true;
+        let p = item.group;
+        while (p) { if (!p.visible) { vis = false; break; } p = p.parent; }
+
+        if (!vis) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        proj.copy(item.pos).project(camera);
+        if (proj.z > 1 || proj.x < -1.05 || proj.x > 1.05 || proj.y < -1.05 || proj.y > 1.05) {
+          item.el.style.display = 'none';
+        } else {
+          item.el.style.display = 'block';
+          item.el.style.left = ((proj.x * 0.5 + 0.5) * w) + 'px';
+          item.el.style.top = ((-proj.y * 0.5 + 0.5) * h) + 'px';
+        }
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Smooth Camera Preset Transition
+      if (camLerp.active) {
+        camera.position.lerp(camLerp.pos, 0.07);
+        controls.target.lerp(camLerp.target, 0.07);
+        if (camera.position.distanceTo(camLerp.pos) < 0.25) camLerp.active = false;
+      }
+
+      // Smooth Follow-Cam in Mode 3
+      if (followPacket && followPacket.mesh) {
+        const p = followPacket.mesh.position;
+        const desired = new THREE.Vector3(p.x + 3.0, Math.max(p.y + 5.5, 4.5), p.z + 12.0);
+        camera.position.lerp(desired, 0.055);
+        controls.target.lerp(p, 0.08);
+      }
+
+      // Animate Wi-Fi Wave Rings
+      for (let i = 0; i < animatedRings.length; i++) {
+        const r = animatedRings[i];
+        const s = 0.6 + ((elapsed * 0.9 + r.userData.phase) % 1) * r.userData.maxScale;
+        r.scale.set(s, s, 1);
+        r.material.opacity = Math.max(0, 0.75 - (s / r.userData.maxScale) * 0.65);
+      }
+
+      // Blinking LEDs
+      const blink = Math.sin(elapsed * 8) > 0;
+      for (let i = 0; i < blinkingLEDs.length; i++) {
+        blinkingLEDs[i].visible = blink;
+      }
+
+      // GPON Neighbor Multiplexing Spawner in Mode 3
+      if (currentMode === 3 && gponEnabled) {
+        gponSpawnTimer += dt;
+        if (gponSpawnTimer > 2.2) {
+          gponSpawnTimer = 0;
+          spawnGPONBurst();
+        }
+      }
+
+      // Move Active 3D Packets
+      for (let i = activePackets.length - 1; i >= 0; i--) {
+        const pkt = activePackets[i];
+        if (pkt.staticMarker) {
+          pkt.mesh.scale.setScalar(1 + Math.sin(elapsed * 6) * 0.16);
+          continue;
+        }
+        const pA = pkt.points[pkt.seg];
+        const pB = pkt.points[pkt.seg + 1];
+        pkt.t += dt * 1.15;
+        if (pkt.t >= 1) {
+          pkt.t = 0;
+          pkt.seg++;
+          if (pkt.onHop) pkt.onHop(pkt.seg);
+          if (pkt.seg >= pkt.points.length - 1) {
+            packetsGroup.remove(pkt.mesh);
+            activePackets.splice(i, 1);
+            if (pkt.onDone) pkt.onDone();
+            continue;
+          }
+        } else {
+          pkt.mesh.position.lerpVectors(pA, pB, pkt.t);
+          if (!pkt.flatPath) {
+            pkt.mesh.position.y += Math.sin(pkt.t * Math.PI) * 0.85;
+          }
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+      updateLabels();
+    }
+
+    // Start cleanly after window load
+    window.onload = function () {
+      init3D();
+    };
+  </script>
+</body>
+</html>

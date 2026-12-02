@@ -1,0 +1,2707 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hành trình Tin nhắn Messenger 3D &amp; Mô hình TCP/IP</title>
+  <style>
+    :root {
+      --navy: #002060;
+      --navy-2: #123c8c;
+      --orange: #f25c05;
+      --blue: #0084ff;
+      --blue-dark: #1d4ed8;
+      --teal: #0d9488;
+      --purple: #7c3aed;
+      --green: #16a34a;
+      --red: #dc2626;
+      --amber: #f59e0b;
+      --bg: #edf2f8;
+      --card: #ffffff;
+      --border: #d9e2ef;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ===== TOP NAVIGATION STEPPER ===== */
+    .topbar {
+      background: var(--navy);
+      color: #fff;
+      padding: 0.65rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.9rem;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 14px rgba(0, 32, 96, 0.28);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 900;
+      font-size: 1.08rem;
+    }
+
+    .brand-ic {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--orange);
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+    }
+
+    .steps-nav {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .step-tab {
+      border: none;
+      background: rgba(255, 255, 255, 0.12);
+      color: #dbeafe;
+      padding: 0.5rem 0.9rem;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    .step-tab:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+    .step-tab.active {
+      background: #ffffff;
+      color: var(--navy);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    .step-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.18);
+      display: grid;
+      place-items: center;
+      font-size: 0.78rem;
+      font-weight: 900;
+    }
+
+    .step-tab.active .step-badge {
+      background: var(--orange);
+      color: #fff;
+    }
+
+    /* ===== MAIN STAGE ===== */
+    .stage-wrap {
+      flex: 1;
+      max-width: 1380px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1rem 1.2rem 1.4rem;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel {
+      display: none;
+      background: var(--card);
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+      padding: 1.15rem 1.35rem;
+      flex: 1;
+      animation: fadeUp 0.22s ease;
+    }
+
+    .panel.active {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding-bottom: 0.7rem;
+      border-bottom: 2px solid #f1f5f9;
+    }
+
+    .panel-title {
+      font-size: 1.24rem;
+      font-weight: 900;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .tag-en {
+      font-size: 0.76rem;
+      font-weight: 800;
+      background: #eff6ff;
+      color: var(--blue-dark);
+      padding: 0.22rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid #bfdbfe;
+    }
+
+    /* Buttons */
+    .btn {
+      border: none;
+      border-radius: 11px;
+      padding: 0.52rem 0.95rem;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.36rem;
+      transition: all 0.16s ease;
+      font-family: inherit;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-orange { background: var(--orange); color: #fff; box-shadow: 0 4px 12px rgba(242,92,5,0.28); }
+    .btn-orange:hover:not(:disabled) { background: #dc5202; }
+
+    .btn-navy { background: var(--navy); color: #fff; }
+    .btn-navy:hover:not(:disabled) { background: var(--navy-2); }
+
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-blue:hover:not(:disabled) { background: #006fd6; }
+
+    .btn-soft { background: #f1f5f9; color: var(--navy); border: 1.5px solid #cbd5e1; }
+    .btn-soft:hover:not(:disabled) { background: #e2e8f0; }
+
+    .btn-chip {
+      background: #f8fafc;
+      color: var(--muted);
+      border: 2px solid #cbd5e1;
+      padding: 0.36rem 0.72rem;
+      font-size: 0.82rem;
+    }
+    .btn-chip.on-blue { background: #eff6ff; border-color: var(--blue); color: #1e40af; }
+    .btn-chip.on-green { background: #dcfce7; border-color: var(--green); color: #14532d; }
+    .btn-chip.on-amber { background: #fef3c7; border-color: var(--amber); color: #78350f; }
+    .btn-chip.on-red { background: #fee2e2; border-color: var(--red); color: #991b1b; }
+
+    .control-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 0.58rem 0.85rem;
+    }
+
+    .control-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 0.58rem 0.85rem;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+    }
+
+    .control-row + .control-row {
+      padding-top: 0.45rem;
+      border-top: 1px dashed #cbd5e1;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 0.38rem;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-sep {
+      width: 1.5px;
+      height: 22px;
+      background: #cbd5e1;
+      margin: 0 0.15rem;
+    }
+
+    /* ============================================================
+       TAB 1: 3D REAL-WORLD DIORAMA & 2 PHONES
+    ============================================================ */
+    .messenger-arena {
+      display: grid;
+      grid-template-columns: 220px 1fr 220px;
+      gap: 0.9rem;
+      align-items: stretch;
+      flex: 1;
+      min-height: 465px;
+    }
+
+    .mid-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      min-width: 0;
+    }
+
+    .phone-frame {
+      background: #0f172a;
+      border-radius: 26px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.2);
+    }
+
+    .phone-screen {
+      background: #ffffff;
+      border-radius: 18px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .phone-status {
+      background: #f8fafc;
+      padding: 0.3rem 0.65rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--navy);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .phone-status .sig-off {
+      color: var(--red);
+    }
+
+    .chat-header {
+      background: linear-gradient(135deg, #0084ff, #0066cc);
+      color: #fff;
+      padding: 0.55rem 0.7rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.22);
+      display: grid;
+      place-items: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .chat-body {
+      flex: 1;
+      padding: 0.65rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      background: #f8fafc;
+      overflow-y: auto;
+    }
+
+    .msg-bubble {
+      max-width: 92%;
+      padding: 0.5rem 0.7rem;
+      border-radius: 14px;
+      font-size: 0.83rem;
+      font-weight: 700;
+      line-height: 1.35;
+      animation: popMsg 0.25s ease;
+    }
+
+    @keyframes popMsg {
+      from { opacity: 0; transform: scale(0.85); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .msg-me {
+      align-self: flex-end;
+      background: var(--blue);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-other {
+      align-self: flex-start;
+      background: #e2e8f0;
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg-status {
+      align-self: flex-end;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .msg-status.ok { color: var(--green); }
+    .msg-status.srv { color: var(--purple); }
+    .msg-status.err { color: var(--red); }
+
+    .chat-input-bar {
+      padding: 0.45rem;
+      background: #fff;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      gap: 0.35rem;
+    }
+
+    .chat-input {
+      flex: 1;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 99px;
+      padding: 0.35rem 0.65rem;
+      font-size: 0.79rem;
+      font-weight: 600;
+      outline: none;
+      width: 100%;
+      min-width: 0;
+      font-family: inherit;
+    }
+    .chat-input:focus { border-color: var(--blue); }
+
+    .send-mini {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      font-weight: 900;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+    .send-mini:hover { background: #0066cc; }
+
+    .quick-presets {
+      padding: 0.35rem 0.45rem;
+      background: #f1f5f9;
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+    }
+
+    .preset-pill {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      border-radius: 99px;
+      padding: 0.15rem 0.42rem;
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: var(--navy);
+      cursor: pointer;
+    }
+    .preset-pill:hover { background: #eff6ff; border-color: var(--blue); }
+
+    .canvas-box {
+      border-radius: 18px;
+      border: 2px solid #cbd5e1;
+      background: linear-gradient(180deg, #7dd3fc 0%, #e0f2fe 100%);
+      position: relative;
+      overflow: hidden;
+      min-height: 430px;
+      flex: 1;
+    }
+
+    .canvas-box.stage-3d {
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      border-color: #93c5fd;
+      box-shadow: inset 0 0 24px rgba(15, 23, 42, 0.08);
+    }
+
+    .canvas-box.stage-3d:active {
+      cursor: grabbing;
+    }
+
+    .hud-3d-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(6px);
+      padding: 0.26rem;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .hud-btn {
+      border: none;
+      background: transparent;
+      color: #e2e8f0;
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 0.3rem 0.56rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.16s ease;
+    }
+
+    .hud-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+    .hud-btn.active { background: var(--orange); color: #fff; box-shadow: 0 2px 8px rgba(242, 92, 5, 0.4); }
+
+    .hud-hint {
+      background: rgba(15, 23, 42, 0.66);
+      color: #f1f5f9;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.32rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(6px);
+    }
+
+    canvas.sim-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Interactive 8-Step Symmetrical Tracker Bar */
+    .route-stepper {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 0.32rem;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 0.4rem;
+    }
+
+    .rs-pill {
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 0.3rem 0.2rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.18s ease;
+      font-family: inherit;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rs-pill:hover { border-color: #94a3b8; transform: translateY(-1px); }
+
+    .rs-pill.side-send.passed { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+    .rs-pill.side-send.active { background: #0084ff; border-color: #0066cc; color: #fff; box-shadow: 0 3px 10px rgba(0,132,255,0.3); }
+
+    .rs-pill.side-srv.passed { background: #f5f3ff; border-color: #c4b5fd; color: #6d28d9; }
+    .rs-pill.side-srv.active { background: #7c3aed; border-color: #5b21b6; color: #fff; box-shadow: 0 3px 10px rgba(124,58,237,0.32); }
+
+    .rs-pill.side-recv.passed { background: #f0fdf4; border-color: #86efac; color: #15803d; }
+    .rs-pill.side-recv.active { background: #16a34a; border-color: #15803d; color: #fff; box-shadow: 0 3px 10px rgba(22,163,74,0.3); }
+
+    .rs-pill.failed { background: #fee2e2 !important; border-color: #dc2626 !important; color: #991b1b !important; }
+
+    /* 1-line punchy callout strip at bottom of Tab 1 */
+    .callout-strip {
+      border-radius: 14px;
+      padding: 0.75rem 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      background: #eff6ff;
+      border: 2px solid #93c5fd;
+      transition: all 0.25s ease;
+    }
+
+    .callout-strip.warn { background: #fef2f2; border-color: #fca5a5; }
+    .callout-strip.success { background: #f0fdf4; border-color: #86efac; }
+    .callout-strip.srv { background: #f5f3ff; border-color: #c4b5fd; }
+
+    .zone-pill {
+      background: var(--navy);
+      color: #fff;
+      padding: 0.3rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .callout-strip.srv .zone-pill { background: var(--purple); }
+    .callout-strip.success .zone-pill { background: var(--green); }
+    .callout-strip.warn .zone-pill { background: var(--red); }
+
+    .callout-text {
+      flex: 1;
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    /* ============================================================
+       TAB 2 & 3 SHARED METRICS & SLIDERS
+    ============================================================ */
+    .counters-row {
+      display: flex;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    .c-pill {
+      padding: 0.4rem 0.85rem;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      background: #f1f5f9;
+      color: var(--navy);
+      border: 1.5px solid #cbd5e1;
+    }
+    .c-pill.ok { background: #f0fdf4; border-color: #86efac; color: #15803d; }
+    .c-pill.bad { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
+
+    .legend-bar {
+      display: flex;
+      justify-content: center;
+      gap: 1.2rem;
+      flex-wrap: wrap;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .dot-k { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .dot-s { width: 13px; height: 13px; border-radius: 50%; display: inline-block; }
+
+    .formula-bar {
+      background: linear-gradient(135deg, var(--navy), #1d4ed8);
+      color: #fff;
+      border-radius: 14px;
+      padding: 0.85rem 1.3rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+    }
+
+    .big-formula {
+      font-size: clamp(1.1rem, 2vw, 1.5rem);
+      font-weight: 900;
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .big-formula .ans { background: var(--orange); padding: 0.12rem 0.6rem; border-radius: 8px; }
+
+    .sliders-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; }
+
+    .pipe-slider-box {
+      background: #f8fafc;
+      border: 2.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 0.85rem 1.1rem;
+      transition: all 0.2s ease;
+    }
+    .pipe-slider-box.bottleneck {
+      border-color: var(--red);
+      background: #fff5f5;
+      box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.12);
+    }
+
+    .ps-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.45rem;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    input[type="range"].big-range { width: 100%; accent-color: var(--orange); cursor: pointer; }
+
+    /* ============================================================
+       TAB 4: TCP/IP ENCAPSULATION (SHOPEE METAPHOR)
+    ============================================================ */
+    .m4-grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 1.25rem; flex: 1; align-items: stretch; }
+
+    .elevator {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding-left: 2.5rem;
+    }
+
+    .rail { position: absolute; left: 13px; top: 22px; bottom: 22px; width: 6px; border-radius: 99px; background: #cbd5e1; }
+
+    .rail-ball {
+      position: absolute;
+      left: 2px;
+      top: 20px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--orange);
+      border: 4px solid #fff;
+      box-shadow: 0 0 0 4px rgba(242, 92, 5, 0.28);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 900;
+      transition: top 0.5s cubic-bezier(0.34, 1.4, 0.64, 1);
+      z-index: 3;
+    }
+
+    .layer-tile {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.82rem 1rem;
+      border-radius: 14px;
+      border: 2.5px solid #e2e8f0;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .layer-tile:hover { border-color: #94a3b8; transform: translateX(3px); }
+    .layer-tile.active { border-color: var(--navy); background: #f0f7ff; box-shadow: 0 8px 18px rgba(0, 32, 96, 0.12); }
+
+    .layer-ic { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; font-size: 1.3rem; color: #fff; flex-shrink: 0; }
+
+    .layer-badge { font-size: 0.76rem; font-weight: 800; padding: 0.22rem 0.6rem; border-radius: 999px; background: #f1f5f9; color: var(--muted); white-space: nowrap; }
+    .layer-tile.done .layer-badge { background: #dcfce7; color: #15803d; }
+
+    .box-stage { background: #f8fafc; border: 2px solid var(--border); border-radius: 16px; padding: 1rem 1.2rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.8rem; }
+
+    .nested-arena { flex: 1; min-height: 210px; display: grid; place-items: center; background: radial-gradient(circle, #ffffff 0%, #eff6ff 100%); border-radius: 14px; border: 1.5px solid #dbeafe; padding: 0.8rem; }
+
+    .env { border-radius: 14px; padding: 9px; transition: all 0.35s cubic-bezier(0.34, 1.4, 0.64, 1); display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+    .env-lbl { font-size: 0.76rem; font-weight: 900; padding: 2px 10px; border-radius: 999px; color: #fff; }
+    .env-mac { background: rgba(242,92,5,0.14); border: 3px solid var(--orange); }
+    .env-mac > .env-lbl { background: var(--orange); }
+    .env-ip { background: rgba(13,148,136,0.14); border: 3px solid var(--teal); }
+    .env-ip > .env-lbl { background: var(--teal); }
+    .env-tcp { background: rgba(37,99,235,0.14); border: 3px solid var(--blue-dark); }
+    .env-tcp > .env-lbl { background: var(--blue-dark); }
+
+    .env-data { background: linear-gradient(135deg, var(--purple), #5b21b6); color: #fff; border-radius: 10px; padding: 0.7rem 1rem; font-weight: 900; font-size: 0.96rem; text-align: center; width: 100%; }
+    .env-off { background: transparent !important; border-color: transparent !important; padding: 0 !important; }
+    .env-off > .env-lbl { display: none !important; }
+
+    .shopee-bar { background: #fff; border: 2px solid #cbd5e1; border-radius: 12px; padding: 0.7rem 0.95rem; display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; flex-wrap: wrap; }
+    .kv-pill { background: #0f172a; color: #38bdf8; font-family: ui-monospace, Consolas, monospace; font-weight: 700; font-size: 0.82rem; padding: 0.3rem 0.65rem; border-radius: 8px; }
+
+    .wire-dark { background: #0f172a; color: #fff; border-radius: 12px; padding: 0.55rem 0.9rem; display: flex; align-items: center; gap: 0.7rem; }
+    .bits-lane { flex: 1; height: 24px; background: #1e293b; border-radius: 99px; position: relative; overflow: hidden; display: flex; align-items: center; }
+    .bits-txt { position: absolute; white-space: nowrap; font-family: ui-monospace, Consolas, monospace; font-weight: 900; font-size: 0.84rem; color: #38bdf8; letter-spacing: 3px; opacity: 0; }
+    .bits-txt.go { opacity: 1; animation: zipBits 1.5s linear infinite; }
+    @keyframes zipBits { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+
+    /* ============================================================
+       TAB 5: GAME-SHOW QUIZ
+    ============================================================ */
+    .quiz-stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; max-width: 860px; width: 100%; margin: 0 auto; gap: 1.15rem; }
+    .q-dots { display: flex; gap: 0.55rem; }
+    .q-dot { width: 42px; height: 10px; border-radius: 99px; background: #e2e8f0; transition: all 0.25s; }
+    .q-dot.now { width: 64px; background: var(--blue); }
+    .q-dot.win { background: var(--green); }
+    .q-dot.lose { background: var(--red); }
+
+    .q-big { font-size: clamp(1.2rem, 2.2vw, 1.6rem); font-weight: 900; color: var(--navy); text-align: center; }
+    .q-grid { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+
+    .q-opt { border: 2.5px solid #cbd5e1; background: #fff; border-radius: 15px; padding: 1.05rem 1.15rem; font-size: 0.98rem; font-weight: 800; color: var(--text); cursor: pointer; display: flex; align-items: center; gap: 0.75rem; text-align: left; transition: all 0.16s; font-family: inherit; }
+    .q-opt:hover:not(:disabled) { border-color: var(--blue); background: #eff6ff; transform: translateY(-2px); }
+    .q-opt.correct { background: #dcfce7; border-color: var(--green); color: #14532d; }
+    .q-opt.wrong { background: #fee2e2; border-color: var(--red); color: #7f1d1d; animation: wiggle 0.3s; }
+
+    .q-let { width: 34px; height: 34px; border-radius: 9px; background: #f1f5f9; color: var(--navy); display: grid; place-items: center; font-weight: 900; flex-shrink: 0; }
+    .q-opt.correct .q-let { background: var(--green); color: #fff; }
+    .q-opt.wrong .q-let { background: var(--red); color: #fff; }
+
+    @keyframes wiggle {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .q-fb { width: 100%; padding: 0.9rem 1.15rem; border-radius: 14px; font-weight: 800; font-size: 0.98rem; display: none; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
+    .q-fb.show { display: flex; }
+    .q-fb.ok { background: #dcfce7; color: #14532d; border: 2px solid #86efac; }
+    .q-fb.bad { background: #fee2e2; color: #991b1b; border: 2px solid #fca5a5; }
+
+    @media (max-width: 1120px) {
+      .messenger-arena { grid-template-columns: 1fr; }
+      .phone-frame { min-height: 220px; }
+      .route-stepper { grid-template-columns: repeat(4, 1fr); }
+      .m4-grid, .sliders-two, .q-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP STEPPER FOLLOWING LECTURE PROGRESSION -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-ic">💬</div>
+      <span>Mạng máy tính &bull; Bài 1</span>
+    </div>
+
+    <nav class="steps-nav" role="tablist">
+      <button class="step-tab active" data-tab="t1"><span class="step-badge">1</span> Tin nhắn 3D Thực tế</button>
+      <button class="step-tab" data-tab="t2"><span class="step-badge">2</span> Mạng lõi &amp; Mất gói</button>
+      <button class="step-tab" data-tab="t3"><span class="step-badge">3</span> Nút thắt cổ chai</button>
+      <button class="step-tab" data-tab="t4"><span class="step-badge">4</span> Đóng gói TCP/IP</button>
+      <button class="step-tab" data-tab="t5"><span class="step-badge">5</span> Đố vui</button>
+    </nav>
+  </header>
+
+  <main class="stage-wrap">
+
+    <!-- ==========================================================
+         CHẶNG 1: SA BÀN 3D THỰC TẾ — HÀ NỘI ➜ QUỐC TẾ ➜ TP.HCM
+    ========================================================== -->
+    <section id="t1" class="panel active">
+      <div class="panel-head">
+        <div class="panel-title">
+          🌍 Chặng 1: Sa bàn 3D — Hành trình thực tế của 1 tin nhắn Messenger
+          <span class="tag-en">Nhà An (HN) ➜ ISP ➜ Cáp biển &amp; Data Center ➜ ISP ➜ Nhà Bình (TP.HCM)</span>
+        </div>
+        <div class="btn-group">
+          <button id="btnAutoMsg" class="btn btn-orange">▶ Gửi tự động</button>
+          <button id="btnStepMsg" class="btn btn-navy">⏭ Đi từng chặng (Giảng bài)</button>
+          <button id="btnResetMsg" class="btn btn-soft">↺ Làm lại</button>
+        </div>
+      </div>
+
+      <!-- Access Method (Sender & Receiver) + 2-Way Fault Experiments -->
+      <div class="control-stack">
+        <div class="control-row">
+          <div class="btn-group">
+            <strong style="font-size:0.83rem; color:#1d4ed8;">📤 Mạng An (Hà Nội):</strong>
+            <button class="btn btn-chip on-blue" id="accWifi">📶 Wi-Fi nhà</button>
+            <button class="btn btn-chip" id="acc5g">📡 4G/5G</button>
+            <button class="btn btn-chip" id="accStar">🛰️ Starlink</button>
+
+            <span class="ctrl-sep"></span>
+
+            <strong style="font-size:0.83rem; color:#15803d;">📥 Mạng Bình (TP.HCM):</strong>
+            <button class="btn btn-chip on-green" id="rx5g">📡 5G</button>
+            <button class="btn btn-chip" id="rxWifi">📶 Wi-Fi</button>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="btn-group">
+            <strong style="font-size:0.83rem; color:#b91c1c;">⚠️ Thử sự cố 2 chiều:</strong>
+            <button class="btn btn-chip" id="btnCutIspAn">✂️ Đứt cáp ISP (An)</button>
+            <button class="btn btn-chip" id="btnCutIspBinh">✂️ Đứt cáp ISP (Bình)</button>
+            <button class="btn btn-chip" id="btnOfflineBinh">📵 Tắt mạng máy Bình</button>
+          </div>
+          <span style="font-size:0.78rem; font-weight:700; color:var(--muted);">
+            💡 Khi tin bị chặn, bấm nút sự cố thêm lần nữa để nối lại mạng &amp; xem tin chạy tiếp!
+          </span>
+        </div>
+      </div>
+
+      <!-- 2 Phones + Interactive 3D World Diorama -->
+      <div class="messenger-arena">
+        <!-- Sender Phone (An) -->
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <div class="phone-status">
+              <span>09:30</span>
+              <span id="phoneSignal">📶 Wi-Fi Đầy</span>
+            </div>
+            <div class="chat-header">
+              <div class="avatar">🧑</div>
+              <div>
+                <div style="font-weight:900; font-size:0.85rem;">Bình (TP.HCM)</div>
+                <div style="font-size:0.67rem; opacity:0.9;">📤 Máy người gửi (An)</div>
+              </div>
+            </div>
+            <div class="chat-body" id="chatAn">
+              <div class="msg-bubble msg-other">Tối nay rảnh không An?</div>
+            </div>
+            <div class="quick-presets">
+              <button class="preset-pill" data-msg="Đi ăn lẩu không? 🍲">🍲 Đi ăn?</button>
+              <button class="preset-pill" data-msg="Gửi slide Bài 1 nhé! 📄">📄 Slide</button>
+              <button class="preset-pill" data-msg="Alo chiến game! 🎮">🎮 Game</button>
+            </div>
+            <div class="chat-input-bar">
+              <input id="msgInput" class="chat-input" type="text" value="Đi ăn lẩu không? 🍲" maxlength="28" />
+              <button id="btnPhoneSend" class="send-mini" title="Gửi tin nhắn">➤</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Middle 3D World Stage + 8-Step Interactive Bar -->
+        <div class="mid-stage">
+          <div class="canvas-box stage-3d" id="stage3dBox">
+            <div class="hud-3d-top">
+              <div class="hud-group">
+                <button class="hud-btn active" id="camOverview">🌍 Toàn cảnh 3D</button>
+                <button class="hud-btn" id="camFollow">🎥 Bám theo tin</button>
+                <button class="hud-btn" id="camTop">🔝 Nhìn từ trên</button>
+              </div>
+              <div class="hud-group">
+                <button class="hud-btn" id="camZoomOut" title="Thu nhỏ">➖</button>
+                <button class="hud-btn" id="camZoomIn" title="Phóng to">➕</button>
+              </div>
+              <span class="hud-hint">🖱️ Kéo để xoay &bull; Lăn chuột để Zoom</span>
+            </div>
+            <canvas id="msgCanvas" class="sim-canvas"></canvas>
+          </div>
+
+          <div class="route-stepper" id="routeStepper" title="Bấm vào từng chặng để nhảy nhanh khi giảng bài">
+            <button class="rs-pill side-send" data-step="1">① Truy nhập An</button>
+            <button class="rs-pill side-send" data-step="2">② ISP An</button>
+            <button class="rs-pill side-send" data-step="3">③ Lõi (Đi)</button>
+            <button class="rs-pill side-srv"  data-step="4">④ Data Center</button>
+            <button class="rs-pill side-recv" data-step="5">⑤ Lõi (Về)</button>
+            <button class="rs-pill side-recv" data-step="6">⑥ ISP Bình</button>
+            <button class="rs-pill side-recv" data-step="7">⑦ Truy nhập Bình</button>
+            <button class="rs-pill side-recv" data-step="8">⑧ Máy Bình ✅</button>
+          </div>
+        </div>
+
+        <!-- Receiver Phone (Bình) -->
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <div class="phone-status">
+              <span>09:30</span>
+              <span id="binhSignal">📡 5G Đầy</span>
+            </div>
+            <div class="chat-header" id="binhChatHeader" style="background:linear-gradient(135deg, #16a34a, #0d9488);">
+              <div class="avatar">👩</div>
+              <div>
+                <div style="font-weight:900; font-size:0.85rem;">An (Hà Nội)</div>
+                <div id="binhHeaderSub" style="font-size:0.67rem; opacity:0.9;">📥 Máy người nhận (Bình)</div>
+              </div>
+            </div>
+            <div class="chat-body" id="chatBinh">
+              <div class="msg-bubble msg-me" style="background:#0d9488;">Tối nay rảnh không An?</div>
+            </div>
+            <div style="padding:0.52rem; text-align:center; font-size:0.76rem; font-weight:800; color:var(--muted); background:#fff; border-top:1px solid #e2e8f0;" id="binhFoot">
+              ⏳ Đang chờ tin nhắn tới...
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1-Line Big Explanation Banner -->
+      <div class="callout-strip" id="msgCallout">
+        <span class="zone-pill" id="zonePill">SẴN SÀNG</span>
+        <div class="callout-text" id="calloutText">Kéo chuột để xoay sa bàn 3D Hà Nội – Quốc tế – TP.HCM, rồi bấm ➤ hoặc "Đi từng chặng" để xem tin nhắn bay qua đời thực!</div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         CHẶNG 2: MẠNG LÕI, CHIA GÓI & MẤT GÓI (CORE NETWORK)
+    ========================================================== -->
+    <section id="t2" class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          ☁️ Chặng 2: Khi gửi ảnh nặng vào Mạng lõi (Chia gói &amp; Mất gói)
+          <span class="tag-en">Packet Switching &amp; Packet Loss</span>
+        </div>
+        <div class="counters-row">
+          <div class="c-pill">📤 Đến R1: <span id="cntIn">0</span></div>
+          <div class="c-pill ok">✅ Tới đích: <span id="cntOk">0</span></div>
+          <div class="c-pill bad">❌ Mất gói: <span id="cntDrop">0</span></div>
+        </div>
+      </div>
+
+      <div class="control-bar">
+        <div class="btn-group">
+          <strong style="font-size:0.88rem; color:var(--navy);">Lưu lượng giờ này:</strong>
+          <button class="btn btn-chip on-green" id="modeSlow">🐢 Vắng vẻ (Thông thoáng)</button>
+          <button class="btn btn-chip" id="modeMed">🚗 Đông đúc (Xếp hàng)</button>
+          <button class="btn btn-chip" id="modeFast">🔥 Giờ cao điểm (Tràn bộ đệm!)</button>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-orange" id="btnBurst">⚡ Gửi dồn 5 gói</button>
+          <button class="btn btn-navy" id="btnPause2">⏸ Tạm dừng</button>
+          <button class="btn btn-soft" id="btnReset2">↺ Xóa</button>
+        </div>
+      </div>
+
+      <div class="canvas-box" style="min-height:360px; background:linear-gradient(180deg,#f8fbff 0%,#eaf3ff 100%);">
+        <canvas id="coreCanvas" class="sim-canvas"></canvas>
+      </div>
+
+      <div class="legend-bar">
+        <span class="dot-k"><span class="dot-s" style="background:#2563eb;"></span> Gói đi đường trên (R2)</span>
+        <span class="dot-k"><span class="dot-s" style="background:#0d9488;"></span> Gói đi đường dưới (R3)</span>
+        <span class="dot-k"><span class="dot-s" style="background:#f59e0b;"></span> Đang chờ trong Hàng đợi R1 (Tối đa 5 gói)</span>
+        <span class="dot-k"><span class="dot-s" style="background:#dc2626;"></span> Đầy bộ đệm ➜ Nháy đỏ &amp; Bị hủy (Packet Loss)</span>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         CHẶNG 3: NÚT THẮT CỔ CHAI (THROUGHPUT SIMULATOR)
+    ============================================================ -->
+    <section id="t3" class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          ⏳ Chặng 3: Tại sao mạng nhà mạnh mà gửi ảnh vẫn chậm?
+          <span class="tag-en">Bottleneck &amp; Throughput</span>
+        </div>
+      </div>
+
+      <div class="formula-bar">
+        <div class="big-formula">
+          Throughput = min(R<sub>s</sub>, R<sub>c</sub>) = min(<span id="tRs">80</span>, <span id="tRc">20</span>) = <span class="ans" id="tAns">20 Mbps</span>
+        </div>
+        <div style="background:rgba(255,255,255,0.16); padding:0.45rem 0.9rem; border-radius:10px; font-weight:800;">
+          🖼️ Gửi ảnh 2.4 MB mất: <span id="tTime" style="color:#fde047; font-size:1.12rem;">0.96 giây</span>
+        </div>
+      </div>
+
+      <div class="canvas-box" style="min-height:285px; background:linear-gradient(180deg,#f8fbff 0%,#eaf3ff 100%);">
+        <canvas id="pipeCanvas" class="sim-canvas"></canvas>
+      </div>
+
+      <div class="sliders-two">
+        <div class="pipe-slider-box" id="boxRs">
+          <div class="ps-head">
+            <span>📶 Ống 1: Wi-Fi / 4G của bạn (R<sub>s</sub>)</span>
+            <span id="txtRs" style="font-size:1.3rem; color:var(--blue-dark);">80 Mbps</span>
+          </div>
+          <input type="range" id="rngRs" class="big-range" min="10" max="100" step="5" value="80" />
+        </div>
+
+        <div class="pipe-slider-box bottleneck" id="boxRc">
+          <div class="ps-head">
+            <span>🌐 Ống 2: Đường trục / Máy chủ (R<sub>c</sub>)</span>
+            <span id="txtRc" style="font-size:1.3rem; color:var(--orange);">20 Mbps</span>
+          </div>
+          <input type="range" id="rngRc" class="big-range" min="10" max="100" step="5" value="20" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         CHẶNG 4: PHÓNG TO BÊN TRONG GÓI TIN (4 TẦNG TCP/IP)
+    ========================================================== -->
+    <section id="t4" class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          📦 Chặng 4: Bên trong gói tin — Điện thoại "đóng gói" như thế nào?
+          <span class="tag-en">TCP/IP Encapsulation</span>
+        </div>
+        <div class="btn-group">
+          <button id="btnPackGo" class="btn btn-orange">▶ Chạy mô phỏng Đóng gói (4 tầng)</button>
+          <button id="btnPackReset" class="btn btn-soft">↺ Làm lại</button>
+        </div>
+      </div>
+
+      <div class="m4-grid">
+        <div class="elevator" id="elevator">
+          <div class="rail"></div>
+          <div class="rail-ball" id="railBall">💬</div>
+
+          <div class="layer-tile active" data-layer="app">
+            <div style="display:flex; align-items:center; gap:0.7rem;">
+              <div class="layer-ic" style="background:var(--purple);">💬</div>
+              <div>
+                <div style="font-weight:900; color:var(--navy);">4. Tầng Ứng dụng</div>
+                <div style="font-size:0.8rem; font-weight:700; color:var(--muted);">Application (Messenger / HTTP)</div>
+              </div>
+            </div>
+            <span class="layer-badge">Nội dung gốc</span>
+          </div>
+
+          <div class="layer-tile" data-layer="trans">
+            <div style="display:flex; align-items:center; gap:0.7rem;">
+              <div class="layer-ic" style="background:var(--blue-dark);">🏷️</div>
+              <div>
+                <div style="font-weight:900; color:var(--navy);">3. Tầng Giao vận</div>
+                <div style="font-size:0.8rem; font-weight:700; color:var(--muted);">Transport (TCP)</div>
+              </div>
+            </div>
+            <span class="layer-badge">+ TCP Header</span>
+          </div>
+
+          <div class="layer-tile" data-layer="net">
+            <div style="display:flex; align-items:center; gap:0.7rem;">
+              <div class="layer-ic" style="background:var(--teal);">📍</div>
+              <div>
+                <div style="font-weight:900; color:var(--navy);">2. Tầng Internet</div>
+                <div style="font-size:0.8rem; font-weight:700; color:var(--muted);">Internet (IP)</div>
+              </div>
+            </div>
+            <span class="layer-badge">+ IP Header</span>
+          </div>
+
+          <div class="layer-tile" data-layer="link">
+            <div style="display:flex; align-items:center; gap:0.7rem;">
+              <div class="layer-ic" style="background:var(--orange);">🚚</div>
+              <div>
+                <div style="font-weight:900; color:var(--navy);">1. Tầng Truy nhập mạng</div>
+                <div style="font-size:0.8rem; font-weight:700; color:var(--muted);">Link / Physical (MAC &amp; Bits)</div>
+              </div>
+            </div>
+            <span class="layer-badge">+ MAC ➜ 0101</span>
+          </div>
+        </div>
+
+        <div class="box-stage">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="color:var(--navy);">🔍 Bấm vào từng tầng bên trái để soi vỏ bọc</strong>
+            <span id="pduTag" class="tag-en" style="background:#f5f3ff; color:var(--purple); border-color:#ddd6fe;">PDU: Message</span>
+          </div>
+
+          <div class="nested-arena">
+            <div class="env env-mac env-off" id="envMac">
+              <span class="env-lbl">🚚 VỎ 3: MAC Header + FCS (Frame)</span>
+              <div class="env env-ip env-off" id="envIp">
+                <span class="env-lbl">📍 VỎ 2: IP Header (Datagram)</span>
+                <div class="env env-tcp env-off" id="envTcp">
+                  <span class="env-lbl">🏷️ VỎ 1: TCP Header (Segment)</span>
+                  <div class="env-data" id="envPayload">💬 "Đi ăn lẩu không? 🍲"</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="shopee-bar">
+            <div style="font-weight:800; color:var(--navy); font-size:0.95rem;" id="shopeeTip">🛍️ Giống Shopee: Món hàng bạn đặt mua</div>
+            <div style="display:flex; gap:0.45rem; flex-wrap:wrap;" id="kvTags">
+              <span class="kv-pill">App: Messenger</span>
+              <span class="kv-pill">HTTPS</span>
+            </div>
+          </div>
+
+          <div class="wire-dark">
+            <span style="font-weight:800; font-size:0.85rem;">📱 Máy An</span>
+            <div class="bits-lane">
+              <div class="bits-txt" id="bitsTxt">01001011 10110010 01101001 11001010 01011010</div>
+            </div>
+            <span style="font-weight:800; font-size:0.85rem; padding:0.2rem 0.6rem; border-radius:7px; background:#1e293b;" id="srvLabel">🖥️ Server</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         CHẶNG 5: ĐỐ VUI NHANH (MINI-QUIZ)
+    ========================================================== -->
+    <section id="t5" class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          🎯 Chặng 5: Kiểm tra nhanh — Chốt bài học hôm nay
+          <span class="tag-en">Mini-Quiz</span>
+        </div>
+        <div class="c-pill ok" id="quizScore">Điểm: 0 / 3</div>
+      </div>
+      <div class="quiz-stage" id="quizStage"></div>
+    </section>
+
+  </main>
+
+  <script>
+    /* ============================================================
+       2D DRAWING HELPERS (FOR TABS 2 & 3 + LABELS)
+    ============================================================ */
+    function drawRRect(ctx, x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawBoxNode(ctx, x, y, w, h, fill, icon, label, highlight) {
+      ctx.save();
+      ctx.shadowColor = highlight ? 'rgba(242, 92, 5, 0.45)' : 'rgba(15, 23, 42, 0.16)';
+      ctx.shadowBlur = highlight ? 18 : 10;
+      drawRRect(ctx, x - w / 2, y - h / 2, w, h, 14);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (highlight) { ctx.lineWidth = 3.5; ctx.strokeStyle = '#f25c05'; ctx.stroke(); }
+      ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.font = '23px Segoe UI Emoji, sans-serif';
+      ctx.fillText(icon, x, y - 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 12px Segoe UI, sans-serif';
+      ctx.fillText(label, x, y + 19);
+    }
+
+    function drawCircleNode(ctx, x, y, r, fill, title, sub, ring) {
+      ctx.save();
+      ctx.shadowColor = ring ? 'rgba(242, 92, 5, 0.45)' : 'rgba(15, 23, 42, 0.18)';
+      ctx.shadowBlur = ring ? 16 : 9;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = ring ? 4 : 3;
+      ctx.strokeStyle = ring ? '#f25c05' : '#ffffff';
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 13px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, x, sub ? y + 1 : y + 5);
+      if (sub) {
+        ctx.font = '700 10px Segoe UI, sans-serif';
+        ctx.fillStyle = '#dbeafe';
+        ctx.fillText(sub, x, y + 15);
+      }
+    }
+
+    /* ============================================================
+       TAB SWITCHING
+    ============================================================ */
+    const tabBtns = document.querySelectorAll('.step-tab');
+    const panels = document.querySelectorAll('.panel');
+    let activeTab = 't1';
+
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.dataset.tab;
+        tabBtns.forEach(b => b.classList.toggle('active', b === btn));
+        panels.forEach(p => p.classList.toggle('active', p.id === activeTab));
+        requestAnimationFrame(() => {
+          if (activeTab === 't1') resizeMsgCanvas();
+          if (activeTab === 't2') resizeCoreCanvas();
+          if (activeTab === 't3') resizePipeCanvas();
+          if (activeTab === 't4') alignRailBall();
+        });
+      });
+    });
+
+    /* ============================================================
+       TAB 1: REAL-WORLD 3D ENGINE & MESSENGER DIORAMA
+    ============================================================ */
+    const msgCanvas = document.getElementById('msgCanvas');
+    const stage3dBox = document.getElementById('stage3dBox');
+    const mCtx = msgCanvas.getContext('2d');
+    const msgInput = document.getElementById('msgInput');
+    const chatAn = document.getElementById('chatAn');
+    const chatBinh = document.getElementById('chatBinh');
+    const binhFoot = document.getElementById('binhFoot');
+    const phoneSignal = document.getElementById('phoneSignal');
+    const binhSignal = document.getElementById('binhSignal');
+    const binhChatHeader = document.getElementById('binhChatHeader');
+    const binhHeaderSub = document.getElementById('binhHeaderSub');
+    const msgCallout = document.getElementById('msgCallout');
+    const zonePill = document.getElementById('zonePill');
+    const calloutText = document.getElementById('calloutText');
+    const routePills = document.querySelectorAll('.rs-pill');
+
+    const btnCutIspAn = document.getElementById('btnCutIspAn');
+    const btnCutIspBinh = document.getElementById('btnCutIspBinh');
+    const btnOfflineBinh = document.getElementById('btnOfflineBinh');
+
+    let accessType = 'wifi';     // 'wifi' | '5g' | 'starlink'
+    let rxAccessType = '5g';     // '5g' | 'wifi'
+    let faultMode = 'none';      // 'none' | 'ispAn' | 'ispBinh' | 'offlineBinh'
+
+    let journeyStage = 0;
+    let targetStage = 0;
+    let animProgress = 0;
+    let isMoving = false;
+    let isAutoMode = false;
+    let failedStage = null;      // null | 1.5 | 6.5 | 7.5
+    let activeMsgText = 'Đi ăn lẩu không? 🍲';
+    let autoHoldTimer = null;
+    let waveTick = 0;
+
+    // 3D Camera State (Smooth Lerp + Orbit Drag + Wheel Zoom)
+    let camMode = 'overview'; // 'overview' | 'follow' | 'top'
+    const cam = {
+      yaw: 0.0, pitch: 0.56, zoom: 1.0, tx: 0, ty: 26, tz: 0,
+      tYaw: 0.0, tPitch: 0.56, tZoom: 1.0, tTx: 0, tTy: 26, tTz: 0
+    };
+    let isDragging = false;
+    let dragX = 0, dragY = 0;
+
+    function setCamMode(mode) {
+      camMode = mode;
+      document.getElementById('camOverview').classList.toggle('active', mode === 'overview');
+      document.getElementById('camFollow').classList.toggle('active', mode === 'follow');
+      document.getElementById('camTop').classList.toggle('active', mode === 'top');
+
+      if (mode === 'overview') {
+        cam.tYaw = 0.0; cam.tPitch = 0.56; cam.tZoom = 1.0;
+        cam.tTx = 0; cam.tTy = 26; cam.tTz = 0;
+      } else if (mode === 'top') {
+        cam.tYaw = 0.0; cam.tPitch = 1.24; cam.tZoom = 1.02;
+        cam.tTx = 0; cam.tTy = 10; cam.tTz = -8;
+      }
+    }
+
+    document.getElementById('camOverview').addEventListener('click', () => setCamMode('overview'));
+    document.getElementById('camFollow').addEventListener('click', () => setCamMode('follow'));
+    document.getElementById('camTop').addEventListener('click', () => setCamMode('top'));
+    document.getElementById('camZoomIn').addEventListener('click', () => {
+      cam.tZoom = Math.min(1.6, cam.tZoom + 0.14);
+    });
+    document.getElementById('camZoomOut').addEventListener('click', () => {
+      cam.tZoom = Math.max(0.66, cam.tZoom - 0.14);
+    });
+
+    // Pointer Drag Orbit & Mouse Wheel Zoom on 3D Canvas
+    stage3dBox.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.hud-group')) return;
+      isDragging = true;
+      dragX = e.clientX;
+      dragY = e.clientY;
+      stage3dBox.setPointerCapture(e.pointerId);
+      if (camMode === 'follow') setCamMode('overview');
+    });
+
+    stage3dBox.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragX;
+      const dy = e.clientY - dragY;
+      dragX = e.clientX;
+      dragY = e.clientY;
+      cam.tYaw += dx * 0.0085;
+      cam.tPitch = Math.max(0.24, Math.min(1.32, cam.tPitch + dy * 0.0075));
+    });
+
+    stage3dBox.addEventListener('pointerup', (e) => {
+      isDragging = false;
+      try { stage3dBox.releasePointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    stage3dBox.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.08 : 0.08;
+      cam.tZoom = Math.max(0.66, Math.min(1.6, cam.tZoom + delta));
+    }, { passive: false });
+
+    // 3D Projection Math
+    function getCanvasDims() {
+      const rect = msgCanvas.parentElement.getBoundingClientRect();
+      return { w: rect.width || 720, h: rect.height || 430 };
+    }
+
+    function project3D(x, y, z, w, h) {
+      const dx = x - cam.tx;
+      const dy = y - cam.ty;
+      const dz = z - cam.tz;
+
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+
+      const x1 = dx * cy - dz * sy;
+      const z1 = dx * sy + dz * cy;
+
+      const y2 = dy * cp - z1 * sp;
+      const depth = 920 - (z1 * cp + dy * sp);
+      const fov = Math.min(w, h) * 1.48;
+      const scale = (fov / Math.max(180, depth)) * cam.zoom;
+
+      return {
+        x: w * 0.5 + x1 * scale,
+        y: h * 0.54 - y2 * scale,
+        depth,
+        scale
+      };
+    }
+
+    // 3D Primitives (Backface-culled Shaded Polygons)
+    function drawPoly3D(ctx, pts3, fill, stroke, lineWidth, w, h, cull = true) {
+      const p2 = pts3.map(p => project3D(p[0], p[1], p[2], w, h));
+      if (cull && p2.length >= 3) {
+        const cross = (p2[1].x - p2[0].x) * (p2[2].y - p2[0].y) - (p2[1].y - p2[0].y) * (p2[2].x - p2[0].x);
+        if (cross <= 0) return;
+      }
+      ctx.beginPath();
+      ctx.moveTo(p2[0].x, p2[0].y);
+      for (let i = 1; i < p2.length; i++) ctx.lineTo(p2[i].x, p2[i].y);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth || 1; ctx.stroke(); }
+    }
+
+    function drawBox3D(ctx, cx, y0, cz, sx, sy, sz, colors, w, h, strokeCol) {
+      const x1 = cx - sx / 2, x2 = cx + sx / 2;
+      const y1 = y0, y2 = y0 + sy;
+      const z1 = cz - sz / 2, z2 = cz + sz / 2;
+
+      // Top (+Y)
+      drawPoly3D(ctx, [[x1,y2,z1],[x2,y2,z1],[x2,y2,z2],[x1,y2,z2]], colors.top, strokeCol, 0.8, w, h, true);
+      // Front (+Z)
+      drawPoly3D(ctx, [[x1,y2,z2],[x2,y2,z2],[x2,y1,z2],[x1,y1,z2]], colors.front, strokeCol, 0.8, w, h, true);
+      // Back (-Z)
+      drawPoly3D(ctx, [[x2,y2,z1],[x1,y2,z1],[x1,y1,z1],[x2,y1,z1]], colors.back || colors.side, strokeCol, 0.8, w, h, true);
+      // Right (+X)
+      drawPoly3D(ctx, [[x2,y2,z2],[x2,y2,z1],[x2,y1,z1],[x2,y1,z2]], colors.right || colors.side, strokeCol, 0.8, w, h, true);
+      // Left (-X)
+      drawPoly3D(ctx, [[x1,y2,z1],[x1,y2,z2],[x1,y1,z2],[x1,y1,z1]], colors.left || colors.side, strokeCol, 0.8, w, h, true);
+    }
+
+    function drawRoof3D(ctx, cx, y0, cz, sx, sh, sz, colors, w, h) {
+      const x1 = cx - sx / 2, x2 = cx + sx / 2;
+      const z1 = cz - sz / 2, z2 = cz + sz / 2;
+      const yt = y0 + sh;
+      drawPoly3D(ctx, [[x1,yt,cz],[x2,yt,cz],[x2,y0,z2],[x1,y0,z2]], colors.front, 'rgba(0,0,0,0.12)', 0.8, w, h, true);
+      drawPoly3D(ctx, [[x2,yt,cz],[x1,yt,cz],[x1,y0,z1],[x2,y0,z1]], colors.back, 'rgba(0,0,0,0.12)', 0.8, w, h, true);
+      drawPoly3D(ctx, [[x1,yt,cz],[x1,y0,z2],[x1,y0,z1]], colors.gable, 'rgba(0,0,0,0.1)', 0.8, w, h, true);
+      drawPoly3D(ctx, [[x2,yt,cz],[x2,y0,z1],[x2,y0,z2]], colors.gable, 'rgba(0,0,0,0.1)', 0.8, w, h, true);
+    }
+
+    function drawLine3D(ctx, a, b, col, width, dash, w, h) {
+      const pa = project3D(a[0], a[1], a[2], w, h);
+      const pb = project3D(b[0], b[1], b[2], w, h);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      if (dash) ctx.setLineDash(dash);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawLabel3D(ctx, x, y, z, text, bg, fg, border, w, h, badgeNum, badgeCol) {
+      const p = project3D(x, y, z, w, h);
+      ctx.save();
+      ctx.font = '800 10.5px Segoe UI, sans-serif';
+      const padL = badgeNum ? 22 : 9;
+      const tw = ctx.measureText(text).width + padL + 9;
+      const th = 22;
+      const lx = p.x - tw / 2;
+      const ly = p.y - th / 2;
+
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+      ctx.shadowBlur = 7;
+      drawRRect(ctx, lx, ly, tw, th, 999);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = border;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      if (badgeNum) {
+        ctx.beginPath();
+        ctx.arc(lx + 11, p.y, 8, 0, Math.PI * 2);
+        ctx.fillStyle = badgeCol || '#002060';
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 9.5px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(badgeNum), lx + 11, p.y + 3.2);
+      }
+
+      ctx.fillStyle = fg;
+      ctx.font = '800 10.5px Segoe UI, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(text, lx + padL, p.y + 3.6);
+      ctx.restore();
+    }
+
+    // Real-World 3D Structures
+    function drawTree3D(ctx, x, z, scale, w, h) {
+      drawBox3D(ctx, x, 0, z, 5 * scale, 12 * scale, 5 * scale, { top: '#78350f', front: '#92400e', side: '#713f12' }, w, h);
+      drawBox3D(ctx, x, 11 * scale, z, 18 * scale, 16 * scale, 18 * scale, { top: '#4ade80', front: '#22c55e', right: '#16a34a', left: '#15803d', back: '#15803d' }, w, h);
+    }
+
+    function drawHouseAn3D(ctx, x, z, highlight, w, h) {
+      drawBox3D(ctx, x, 0, z, 66, 3, 56, { top: '#86efac', front: '#4ade80', side: '#22c55e' }, w, h);
+      drawBox3D(ctx, x, 3, z, 48, 34, 40, { top: '#fef3c7', front: '#fffbeb', right: '#fde68a', left: '#fef08a', back: '#fde68a' }, w, h, 'rgba(0,0,0,0.08)');
+      const wz = z + 20.4;
+      drawPoly3D(ctx, [[x-16,28,wz],[x-4,28,wz],[x-4,16,wz],[x-16,16,wz]], '#38bdf8', '#0284c7', 1.2, w, h, true);
+      drawPoly3D(ctx, [[x+4,23,wz],[x+15,23,wz],[x+15,3,wz],[x+4,3,wz]], '#b45309', '#78350f', 1.2, w, h, true);
+      drawRoof3D(ctx, x, 37, z, 54, 20, 46, { front: '#f97316', back: '#c2410c', gable: '#ea580c' }, w, h);
+
+      if (accessType === 'starlink') {
+        drawLine3D(ctx, [x+14, 51, z-4], [x+14, 62, z-4], '#334155', 3, null, w, h);
+        const pd = project3D(x+14, 64, z-4, w, h);
+        ctx.save();
+        ctx.beginPath(); ctx.ellipse(pd.x, pd.y, 10 * pd.scale, 5 * pd.scale, -0.35, 0, Math.PI * 2);
+        ctx.fillStyle = '#f8fafc'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = '#334155'; ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawWifiRouter3D(ctx, x, z, active, accent, w, h) {
+      drawBox3D(ctx, x, 0, z, 28, 8, 22, { top: '#e2e8f0', front: '#cbd5e1', side: '#94a3b8' }, w, h);
+      drawBox3D(ctx, x, 8, z, 22, 8, 16, {
+        top: active ? '#f97316' : accent,
+        front: '#1e293b', right: '#0f172a', left: '#334155', back: '#0f172a'
+      }, w, h);
+      drawLine3D(ctx, [x-7, 16, z-4], [x-9, 32, z-4], '#0f172a', 2.8, null, w, h);
+      drawLine3D(ctx, [x+7, 16, z-4], [x+9, 32, z-4], '#0f172a', 2.8, null, w, h);
+      const pTop = project3D(x, 28, z, w, h);
+      for (let r = 0; r < 2; r++) {
+        const rad = ((waveTick * 18 + r * 14) % 28) + 5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pTop.x, pTop.y, rad * pTop.scale, -Math.PI * 0.85, -Math.PI * 0.15);
+        ctx.strokeStyle = active ? 'rgba(242,92,5,0.85)' : 'rgba(37,99,235,0.55)';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawBtsTower3D(ctx, x, z, active, accent, w, h) {
+      drawBox3D(ctx, x, 0, z, 28, 12, 24, { top: '#e2e8f0', front: '#cbd5e1', side: '#94a3b8' }, w, h);
+      const hTop = 86;
+      const b = 10, t = 2.8;
+      const legs = [
+        [[x-b,12,z-b],[x-t,hTop,z-t]],
+        [[x+b,12,z-b],[x+t,hTop,z-t]],
+        [[x+b,12,z+b],[x+t,hTop,z+t]],
+        [[x-b,12,z+b],[x-t,hTop,z+t]]
+      ];
+      legs.forEach(([a, c]) => drawLine3D(ctx, a, c, '#dc2626', 2.4, null, w, h));
+      [30, 52, 72].forEach((yy, idx) => {
+        const f = (yy - 12) / (hTop - 12);
+        const s = b * (1 - f) + t * f;
+        const col = idx % 2 === 0 ? '#ffffff' : '#ef4444';
+        drawLine3D(ctx, [x-s,yy,z+s], [x+s,yy,z+s], col, 2.2, null, w, h);
+        drawLine3D(ctx, [x-s,yy,z-s], [x+s,yy,z-s], col, 2.2, null, w, h);
+        drawLine3D(ctx, [x+s,yy,z-s], [x+s,yy,z+s], col, 2.2, null, w, h);
+        drawLine3D(ctx, [x-s,yy,z-s], [x-s,yy,z+s], col, 2.2, null, w, h);
+      });
+      drawBox3D(ctx, x, hTop - 6, z, 11, 10, 11, { top: '#f8fafc', front: '#e2e8f0', side: '#94a3b8' }, w, h);
+      const pTop = project3D(x, hTop + 5, z, w, h);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(pTop.x, pTop.y, 4.5 * pTop.scale, 0, Math.PI * 2);
+      ctx.fillStyle = active ? '#f25c05' : '#ef4444'; ctx.fill();
+      for (let r = 0; r < 2; r++) {
+        const rad = ((waveTick * 22 + r * 16) % 32) + 8;
+        ctx.beginPath(); ctx.arc(pTop.x, pTop.y, rad * pTop.scale, 0, Math.PI * 2);
+        ctx.strokeStyle = active ? 'rgba(242,92,5,0.65)' : 'rgba(22,163,74,0.42)';
+        ctx.lineWidth = 2; ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawIspBuilding3D(ctx, x, z, isGateway, active, accent, w, h) {
+      if (isGateway) {
+        drawBox3D(ctx, x, 0, z, 46, 22, 42, { top: '#e2e8f0', front: '#f8fafc', right: '#cbd5e1', left: '#cbd5e1', back: '#94a3b8' }, w, h, 'rgba(0,0,0,0.08)');
+        drawLine3D(ctx, [x, 22, z], [x, 42, z], '#475569', 4, null, w, h);
+        const pd = project3D(x, 45, z, w, h);
+        ctx.save();
+        ctx.beginPath(); ctx.ellipse(pd.x, pd.y, 18 * pd.scale, 10 * pd.scale, 0.25, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = active ? '#f25c05' : '#0d9488'; ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      drawBox3D(ctx, x, 0, z, 44, 62, 38, {
+        top: active ? '#fb923c' : '#14b8a6',
+        front: '#0f766e', right: '#115e59', left: '#0d9488', back: '#134e4a'
+      }, w, h, 'rgba(255,255,255,0.16)');
+      const fz = z + 19.4;
+      for (let row = 0; row < 4; row++) {
+        const yB = 10 + row * 12;
+        drawPoly3D(ctx, [[x-15,yB+7,fz],[x+15,yB+7,fz],[x+15,yB,fz],[x-15,yB,fz]], '#99f6e4', null, 0, w, h, true);
+      }
+      drawLine3D(ctx, [x, 62, z], [x, 78, z], '#cbd5e1', 2.6, null, w, h);
+    }
+
+    function drawCoreHub3D(ctx, x, z, active, accent, w, h) {
+      drawBox3D(ctx, x, -4, z, 38, 10, 34, { top: '#cbd5e1', front: '#94a3b8', side: '#64748b' }, w, h);
+      drawBox3D(ctx, x, 6, z, 28, 22, 24, {
+        top: active ? '#f97316' : accent,
+        front: '#1e3a8a', right: '#172554', left: '#1d4ed8', back: '#0f172a'
+      }, w, h, 'rgba(255,255,255,0.2)');
+      const pLed = project3D(x, 18, z + 12.5, w, h);
+      ctx.save();
+      const blink = Math.floor(waveTick * 4) % 2 === 0;
+      ctx.beginPath(); ctx.arc(pLed.x - 4 * pLed.scale, pLed.y, 2.5 * pLed.scale, 0, Math.PI * 2);
+      ctx.fillStyle = blink ? '#38bdf8' : '#22c55e'; ctx.fill();
+      ctx.beginPath(); ctx.arc(pLed.x + 4 * pLed.scale, pLed.y, 2.5 * pLed.scale, 0, Math.PI * 2);
+      ctx.fillStyle = blink ? '#22c55e' : '#f59e0b'; ctx.fill();
+      ctx.restore();
+    }
+
+    function drawDataCenter3D(ctx, x, z, active, isSavingTemp, w, h) {
+      drawBox3D(ctx, x, -4, z, 152, 8, 86, { top: '#e2e8f0', front: '#94a3b8', right: '#64748b', left: '#cbd5e1', back: '#64748b' }, w, h);
+      drawBox3D(ctx, x, 4, z, 114, 54, 58, {
+        top: active ? '#a78bfa' : '#7c3aed',
+        front: '#1e1b4b', right: '#312e81', left: '#4c1d95', back: '#1e1b4b'
+      }, w, h, 'rgba(255,255,255,0.22)');
+
+      const fz = z + 29.5;
+      drawPoly3D(ctx, [[x-48,48,fz],[x+48,48,fz],[x+48,12,fz],[x-48,12,fz]], '#0f172a', '#60a5fa', 1.5, w, h, true);
+      for (let col = -38; col <= 38; col += 19) {
+        drawPoly3D(ctx, [[x+col-6,44,fz+0.3],[x+col+6,44,fz+0.3],[x+col+6,15,fz+0.3],[x+col-6,15,fz+0.3]], '#1e293b', null, 0, w, h, true);
+        for (let row = 0; row < 4; row++) {
+          const ledP = project3D(x + col, 20 + row * 7, fz + 0.6, w, h);
+          const on = (Math.floor(waveTick * 5 + col + row) % 3) !== 0;
+          ctx.fillStyle = on ? (row % 2 === 0 ? '#38bdf8' : '#a855f7') : '#22c55e';
+          ctx.fillRect(ledP.x - 3.5 * ledP.scale, ledP.y - 1.2 * ledP.scale, 7 * ledP.scale, 2.2 * ledP.scale);
+        }
+      }
+      drawBox3D(ctx, x - 34, 58, z - 8, 22, 10, 18, { top: '#f8fafc', front: '#cbd5e1', side: '#94a3b8' }, w, h);
+      drawBox3D(ctx, x + 34, 58, z - 8, 22, 10, 18, { top: '#f8fafc', front: '#cbd5e1', side: '#94a3b8' }, w, h);
+
+      if (isSavingTemp) {
+        drawLabel3D(ctx, x, 92, z, '💾 Server đang lưu tạm tin', '#f5f3ff', '#6d28d9', '#a78bfa', w, h);
+      }
+    }
+
+    function drawHouseBinh3D(ctx, x, z, isOffline, w, h) {
+      drawBox3D(ctx, x, 0, z, 66, 3, 56, { top: '#86efac', front: '#4ade80', side: '#22c55e' }, w, h);
+      drawBox3D(ctx, x, 3, z, 48, 46, 40, {
+        top: isOffline ? '#94a3b8' : '#34d399',
+        front: isOffline ? '#e2e8f0' : '#f0fdf4',
+        right: isOffline ? '#cbd5e1' : '#bbf7d0',
+        left: isOffline ? '#cbd5e1' : '#dcfce7',
+        back: '#cbd5e1'
+      }, w, h, 'rgba(0,0,0,0.08)');
+      const wz = z + 20.4;
+      const winCol = isOffline ? '#64748b' : '#38bdf8';
+      drawPoly3D(ctx, [[x-16,42,wz],[x-3,42,wz],[x-3,30,wz],[x-16,30,wz]], winCol, '#0f766e', 1, w, h, true);
+      drawPoly3D(ctx, [[x+3,42,wz],[x+16,42,wz],[x+16,30,wz],[x+3,30,wz]], winCol, '#0f766e', 1, w, h, true);
+      drawPoly3D(ctx, [[x-16,22,wz],[x-3,22,wz],[x-3,3,wz],[x-16,3,wz]], '#0f766e', '#115e59', 1, w, h, true);
+      drawPoly3D(ctx, [[x+3,22,wz],[x+16,22,wz],[x+16,10,wz],[x+3,10,wz]], winCol, '#0f766e', 1, w, h, true);
+
+      if (isOffline) {
+        drawLabel3D(ctx, x, 72, z, '📵 MÁY BÌNH TẮT MẠNG', '#fee2e2', '#b91c1c', '#dc2626', w, h);
+      }
+    }
+
+    function drawSatellite3D(ctx, x, y, z, active, w, h) {
+      const bob = Math.sin(waveTick * 2) * 5;
+      const yy = y + bob;
+      drawBox3D(ctx, x - 26, yy - 3, z, 28, 3, 14, { top: '#1d4ed8', front: '#1e40af', side: '#1e3a8a' }, w, h, '#93c5fd');
+      drawBox3D(ctx, x + 26, yy - 3, z, 28, 3, 14, { top: '#1d4ed8', front: '#1e40af', side: '#1e3a8a' }, w, h, '#93c5fd');
+      drawBox3D(ctx, x, yy - 7, z, 18, 12, 16, { top: active ? '#fb923c' : '#f8fafc', front: '#cbd5e1', side: '#64748b' }, w, h);
+      const pSat = project3D(x, yy, z, w, h);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(pSat.x, pSat.y, 16 * pSat.scale, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(56,189,248,0.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([4,4]); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3D World Coordinates for the 9 Journey Stops (0..8)
+    function get3DStops() {
+      const accAn = accessType === 'wifi'
+        ? [-224, 24, 96]
+        : (accessType === '5g' ? [-210, 88, 76] : [-218, 186, 48]);
+
+      const accBinh = rxAccessType === 'wifi'
+        ? [224, 24, 96]
+        : [210, 88, 76];
+
+      return [
+        [-286, 28, 112],  // 0: Nhà An (Hà Nội)
+        accAn,            // 1: Truy nhập An (Wi-Fi / 5G / Starlink)
+        [-164, 48, 12],   // 2: ISP Hà Nội / Gateway
+        [-112, 22, -62],  // 3: Core Router (Chiều đi)
+        [0, 52, -136],    // 4: Meta Data Center (Quốc tế)
+        [112, 22, -62],   // 5: Core Router (Chiều về)
+        [164, 48, 12],    // 6: ISP TP.HCM
+        accBinh,          // 7: Truy nhập Bình (5G / Wi-Fi)
+        [286, 30, 112]    // 8: Nhà Bình (TP.HCM)
+      ];
+    }
+
+    // 3D Curved Path Evaluator between Stop i and i+1
+    function evalSeg3D(pts, idx, t) {
+      const a = pts[idx], b = pts[idx + 1];
+      const mx = (a[0] + b[0]) / 2;
+      const mz = (a[2] + b[2]) / 2;
+      let lift = 18;
+      if (idx === 0 || idx === 7) lift = (accessType === 'starlink' && idx === 0) ? 28 : 26;
+      else if (idx === 1 && accessType === 'starlink') lift = 22;
+      else if (idx === 1 || idx === 6) lift = -10;
+      else if (idx === 2 || idx === 5) lift = -14;
+      else if (idx === 3 || idx === 4) lift = 10;
+
+      const my = Math.max(2, (a[1] + b[1]) / 2 + lift);
+      const u = 1 - t;
+      return [
+        u*u*a[0] + 2*u*t*mx + t*t*b[0],
+        u*u*a[1] + 2*u*t*my + t*t*b[1],
+        u*u*a[2] + 2*u*t*mz + t*t*b[2]
+      ];
+    }
+
+    function drawCurve3D(ctx, pts, idx, col, width, isDashed, isActiveFlow, w, h) {
+      const steps = 18;
+      ctx.save();
+      ctx.beginPath();
+      for (let s = 0; s <= steps; s++) {
+        const pt = evalSeg3D(pts, idx, s / steps);
+        const p2 = project3D(pt[0], pt[1], pt[2], w, h);
+        if (s === 0) ctx.moveTo(p2.x, p2.y);
+        else ctx.lineTo(p2.x, p2.y);
+      }
+      ctx.strokeStyle = col;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      if (isDashed) {
+        ctx.setLineDash([7, 5]);
+        if (isActiveFlow) ctx.lineDashOffset = -waveTick * 18;
+      }
+      ctx.stroke();
+
+      if (isActiveFlow && !isDashed) {
+        const ptPulse = evalSeg3D(pts, idx, (waveTick * 0.45) % 1);
+        const pp = project3D(ptPulse[0], ptPulse[1], ptPulse[2], w, h);
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, 4.2 * pp.scale, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    /* ============================================================
+       TAB 1 INTERACTION & STATE MACHINE
+    ============================================================ */
+    function getStopInfo(idx) {
+      const accNames = {
+        wifi: { title: '① TRUY NHẬP AN (Wi-Fi nhà)', text: 'Chiều gửi: Sóng Wi-Fi bay từ điện thoại trong nhà An sang cục Wi-Fi Router đặt ngay cạnh!' },
+        '5g': { title: '① TRUY NHẬP AN (Trạm 4G/5G)', text: 'Chiều gửi: Sóng vô tuyến di động bay từ nhà An lên đỉnh tháp phát sóng BTS ngoài phố!' },
+        starlink: { title: '① TRUY NHẬP AN (Vệ tinh Starlink)', text: 'Chiều gửi: Chảo trên mái nhà An bắn tín hiệu thẳng lên Vệ tinh LEO đang bay trên bầu trời (~550 km)!' }
+      };
+      const ispAnInfo = accessType === 'starlink'
+        ? { title: '② TRẠM MẶT ĐẤT (Gateway)', text: 'Chiều gửi: Vệ tinh Starlink truyền tín hiệu xuống chảo Trạm Gateway mặt đất để hòa vào Internet.' }
+        : { title: '② TÒA NHÀ ISP HÀ NỘI', text: 'Chiều gửi: Tuyến cáp quang ngầm dưới phố đưa tin từ nhà An ra trạm Nhà cung cấp mạng (Viettel/VNPT/FPT).' };
+
+      const rxAccInfo = rxAccessType === 'wifi'
+        ? { title: '⑦ TRUY NHẬP BÌNH (Wi-Fi)', text: 'Chiều nhận: Từ cáp quang ISP TP.HCM, tin nhắn vào cục Wi-Fi Router tại quán/nhà Bình rồi phát sóng tới máy!' }
+        : { title: '⑦ TRUY NHẬP BÌNH (Tháp 5G)', text: 'Chiều nhận: Từ ISP TP.HCM, tin nhắn đi ra Tháp phát sóng 5G gần Bình rồi bắn sóng vô tuyến xuống điện thoại!' };
+
+      const map = [
+        { title: 'SẴN SÀNG (SA BÀN 3D)', text: 'Kéo chuột để xoay mô hình 3D Hà Nội – Quốc tế – TP.HCM, rồi bấm ➤ hoặc "Đi từng chặng" để bắt đầu!', cls: '' },
+        { ...accNames[accessType], cls: '' },
+        { ...ispAnInfo, cls: '' },
+        { title: '③ MẠNG LÕI & CÁP BIỂN (Chiều đi)', text: 'Chiều gửi: Gói tin đi vào trạm Core Router, lao qua tuyến cáp quang biển xuyên quốc tế tới máy chủ Meta!', cls: '' },
+        { title: '④ META DATA CENTER (Quốc tế)', text: 'Trung tâm dữ liệu: Dàn máy chủ Meta tiếp nhận tin (máy An báo ✓ Đã gửi), tìm vị trí Bình rồi phát ngược tin về VN!', cls: 'srv' },
+        { title: '⑤ MẠNG LÕI & CÁP BIỂN (Chiều về)', text: 'Chiều nhận (đối xứng bước ③): Gói tin lại đi qua cáp quang quốc tế và trạm Core Router chiều về!', cls: 'success' },
+        { title: '⑥ TÒA NHÀ ISP TP.HCM', text: 'Chiều nhận (đối xứng bước ②): Nhà mạng khu vực TP.HCM nhận tin từ mạng lõi và chuyển về đúng quận của Bình.', cls: 'success' },
+        { ...rxAccInfo, cls: 'success' },
+        { title: '⑧ HOÀN THÀNH TẠI NHÀ BÌNH! ✅', text: 'Ting! Tin nhắn đi đủ cả 2 chiều đối xứng qua nhà cửa, trạm sóng, ISP và cáp quang biển trong chưa đầy 1 giây!', cls: 'success' }
+      ];
+      return map[idx];
+    }
+
+    function setCallout(zone, text, styleClass) {
+      zonePill.textContent = zone;
+      calloutText.textContent = text;
+      msgCallout.className = 'callout-strip' + (styleClass ? ' ' + styleClass : '');
+    }
+
+    function updateBinhPhoneVisual() {
+      if (faultMode === 'offlineBinh') {
+        binhSignal.textContent = '📵 Mất mạng';
+        binhSignal.classList.add('sig-off');
+        binhChatHeader.style.background = 'linear-gradient(135deg, #64748b, #475569)';
+        binhHeaderSub.textContent = '○ Ngoại tuyến (Offline)';
+      } else {
+        binhSignal.textContent = rxAccessType === '5g' ? '📡 5G Đầy' : '📶 Wi-Fi Đầy';
+        binhSignal.classList.remove('sig-off');
+        binhChatHeader.style.background = 'linear-gradient(135deg, #16a34a, #0d9488)';
+        binhHeaderSub.textContent = '📥 Máy người nhận (Bình)';
+      }
+    }
+
+    function updateFaultButtonsUI() {
+      btnCutIspAn.className = 'btn btn-chip' + (faultMode === 'ispAn' ? ' on-red' : '');
+      btnCutIspAn.textContent = faultMode === 'ispAn' ? '🔧 Nối lại cáp ISP (An)' : '✂️ Đứt cáp ISP (An)';
+
+      btnCutIspBinh.className = 'btn btn-chip' + (faultMode === 'ispBinh' ? ' on-red' : '');
+      btnCutIspBinh.textContent = faultMode === 'ispBinh' ? '🔧 Nối lại cáp ISP (Bình)' : '✂️ Đứt cáp ISP (Bình)';
+
+      btnOfflineBinh.className = 'btn btn-chip' + (faultMode === 'offlineBinh' ? ' on-red' : '');
+      btnOfflineBinh.textContent = faultMode === 'offlineBinh' ? '📶 Bật lại mạng Bình' : '📵 Tắt mạng máy Bình';
+
+      updateBinhPhoneVisual();
+    }
+
+    function syncStepperUI() {
+      routePills.forEach(p => {
+        const s = Number(p.dataset.step);
+        p.classList.remove('active', 'passed', 'failed');
+        if ((failedStage === 1.5 && s === 2) ||
+            (failedStage === 6.5 && s === 7) ||
+            (failedStage === 7.5 && s === 8)) {
+          p.classList.add('failed');
+        } else if (journeyStage === s && !isMoving && failedStage === null) {
+          p.classList.add('active');
+        } else if (journeyStage > s || (isMoving && targetStage > s) || (failedStage !== null && s <= Math.floor(failedStage))) {
+          p.classList.add('passed');
+        }
+      });
+    }
+
+    function resizeMsgCanvas() {
+      const rect = msgCanvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      msgCanvas.width = rect.width * dpr;
+      msgCanvas.height = rect.height * dpr;
+      mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function setAnStatus(text, cls) {
+      const st = document.getElementById('anStatus');
+      if (st) { st.textContent = text; st.className = 'msg-status' + (cls ? ' ' + cls : ''); }
+    }
+
+    function resetBinhWaiting() {
+      chatBinh.innerHTML = `<div class="msg-bubble msg-me" style="background:#0d9488;">Tối nay rảnh không An?</div>`;
+      if (faultMode === 'offlineBinh') {
+        binhFoot.textContent = '📵 Máy Bình đang tắt mạng (Offline)';
+        binhFoot.style.color = 'var(--red)';
+      } else {
+        binhFoot.textContent = '⏳ Đang chờ tin nhắn tới...';
+        binhFoot.style.color = 'var(--muted)';
+      }
+    }
+
+    function resetMessenger(keepInput = true) {
+      clearTimeout(autoHoldTimer);
+      journeyStage = 0; targetStage = 0; animProgress = 0;
+      isMoving = false; isAutoMode = false; failedStage = null;
+
+      if (!keepInput) msgInput.value = 'Đi ăn lẩu không? 🍲';
+      chatAn.innerHTML = `<div class="msg-bubble msg-other">Tối nay rảnh không An?</div>`;
+      resetBinhWaiting();
+      document.getElementById('btnStepMsg').textContent = '⏭ Đi từng chặng (Giảng bài)';
+      setCallout('SẴN SÀNG', 'Kéo chuột để xoay sa bàn 3D Hà Nội – Quốc tế – TP.HCM, rồi bấm ➤ hoặc "Đi từng chặng" để xem tin nhắn bay qua đời thực!', '');
+      syncStepperUI();
+    }
+
+    function pushMessageOnAn(statusText = '⏳ Đang gửi...', statusCls = '') {
+      activeMsgText = msgInput.value.trim() || 'Đi ăn lẩu không? 🍲';
+      document.getElementById('envPayload').textContent = `💬 "${activeMsgText}"`;
+      chatAn.innerHTML = `
+        <div class="msg-bubble msg-other">Tối nay rảnh không An?</div>
+        <div class="msg-bubble msg-me">${activeMsgText}</div>
+        <div class="msg-status ${statusCls}" id="anStatus">${statusText}</div>
+      `;
+    }
+
+    function showDeliveredOnBinh() {
+      chatBinh.innerHTML = `
+        <div class="msg-bubble msg-me" style="background:#0d9488;">Tối nay rảnh không An?</div>
+        <div class="msg-bubble msg-other" style="background:#dbeafe; color:#002060;">${activeMsgText}</div>
+      `;
+      binhFoot.textContent = '🔔 Ting! Vừa nhận tin nhắn mới!';
+      binhFoot.style.color = 'var(--green)';
+    }
+
+    function startNextHop() {
+      if (failedStage !== null || journeyStage >= 8) resetMessenger();
+      if (journeyStage === 0 && !isMoving) pushMessageOnAn();
+      if (isMoving) return;
+
+      if (faultMode === 'ispAn' && accessType !== 'starlink' && journeyStage === 1) {
+        targetStage = 1.5; animProgress = 0; isMoving = true; return;
+      }
+      if (faultMode === 'ispBinh' && journeyStage === 6) {
+        targetStage = 6.5; animProgress = 0; isMoving = true; return;
+      }
+      if (faultMode === 'offlineBinh' && journeyStage === 7) {
+        targetStage = 7.5; animProgress = 0; isMoving = true; return;
+      }
+
+      targetStage = journeyStage + 1;
+      animProgress = 0;
+      isMoving = true;
+    }
+
+    function handleStopReached() {
+      isMoving = false;
+
+      if (targetStage === 1.5) {
+        failedStage = 1.5; isAutoMode = false;
+        setAnStatus('❌ Không có Internet!', 'err');
+        setCallout('⚠️ ĐỨT CÁP ISP HÀ NỘI (①➜②)', 'Cáp quang ngoài phố nhà An bị đứt! Sóng Wi-Fi/5G vẫn đầy vạch nhưng tin không thể ra khỏi khu phố ➜ Wi-Fi KHÔNG PHẢI LÀ INTERNET!', 'warn');
+        document.getElementById('btnStepMsg').textContent = '↺ Thử lại từ đầu';
+        syncStepperUI();
+        return;
+      }
+
+      if (targetStage === 6.5) {
+        failedStage = 6.5; isAutoMode = false;
+        setAnStatus('✓ Đã gửi (Lưu ở Server)', 'srv');
+        binhFoot.textContent = '⚠️ Đứt cáp ISP! Sóng vẫn đầy nhưng không có tin!';
+        binhFoot.style.color = 'var(--red)';
+        setCallout('⚠️ ĐỨT CÁP ISP TP.HCM (⑥➜⑦)', 'Tin ĐÃ vượt biển tới Meta Data Center (An hiện ✓ Đã gửi) và về tới ISP TP.HCM, nhưng đứt cáp trước trạm nhà Bình! Bấm nối lại cáp để nhận ngay.', 'warn');
+        document.getElementById('btnStepMsg').textContent = '↺ Thử lại từ đầu';
+        syncStepperUI();
+        return;
+      }
+
+      if (targetStage === 7.5) {
+        failedStage = 7.5; isAutoMode = false;
+        setAnStatus('✓ Đã gửi (Chờ Bình online)', 'srv');
+        binhFoot.textContent = '📵 Đang tắt mạng (Offline) — Không nhận được tin!';
+        binhFoot.style.color = 'var(--red)';
+        setCallout('📵 MÁY BÌNH TẮT MẠNG / OFFLINE (⑦➜⑧)', 'Tin đã tới tận trạm sóng sát nhà Bình nhưng điện thoại Bình tắt mạng! Meta Data Center lưu tạm tin nhắn chờ Bình bật mạng.', 'warn');
+        document.getElementById('btnStepMsg').textContent = '↺ Thử lại từ đầu';
+        syncStepperUI();
+        return;
+      }
+
+      journeyStage = targetStage;
+      const info = getStopInfo(journeyStage);
+
+      if (journeyStage === 4) setAnStatus('✓ Đã gửi tới Server', 'srv');
+
+      if (journeyStage === 8) {
+        isAutoMode = false;
+        setAnStatus('✓✓ Đã nhận', 'ok');
+        showDeliveredOnBinh();
+        setCallout(info.title, info.text, info.cls);
+        document.getElementById('btnStepMsg').textContent = '↺ Chạy lại từ đầu';
+        syncStepperUI();
+        return;
+      }
+
+      setCallout(info.title, info.text, info.cls);
+      document.getElementById('btnStepMsg').textContent = `⏭ Bước tiếp theo (${journeyStage}/8)`;
+      syncStepperUI();
+
+      if (isAutoMode) {
+        autoHoldTimer = setTimeout(() => { if (isAutoMode) startNextHop(); }, 780);
+      }
+    }
+
+    function jumpToStep(stepIdx) {
+      clearTimeout(autoHoldTimer);
+      isAutoMode = false; isMoving = false; failedStage = null;
+
+      if (faultMode === 'ispAn' && accessType !== 'starlink' && stepIdx >= 2) {
+        pushMessageOnAn(); resetBinhWaiting();
+        journeyStage = 1; targetStage = 1.5; animProgress = 0; isMoving = true; syncStepperUI(); return;
+      }
+      if (faultMode === 'ispBinh' && stepIdx >= 7) {
+        pushMessageOnAn('✓ Đã gửi tới Server', 'srv'); resetBinhWaiting();
+        journeyStage = 6; targetStage = 6.5; animProgress = 0; isMoving = true; syncStepperUI(); return;
+      }
+      if (faultMode === 'offlineBinh' && stepIdx >= 8) {
+        pushMessageOnAn('✓ Đã gửi tới Server', 'srv'); resetBinhWaiting();
+        journeyStage = 7; targetStage = 7.5; animProgress = 0; isMoving = true; syncStepperUI(); return;
+      }
+
+      journeyStage = stepIdx; targetStage = stepIdx;
+      if (stepIdx === 8) {
+        pushMessageOnAn('✓✓ Đã nhận', 'ok'); showDeliveredOnBinh();
+        document.getElementById('btnStepMsg').textContent = '↺ Chạy lại từ đầu';
+      } else if (stepIdx >= 4) {
+        pushMessageOnAn('✓ Đã gửi tới Server', 'srv'); resetBinhWaiting();
+        document.getElementById('btnStepMsg').textContent = `⏭ Bước tiếp theo (${stepIdx}/8)`;
+      } else {
+        pushMessageOnAn(); resetBinhWaiting();
+        document.getElementById('btnStepMsg').textContent = `⏭ Bước tiếp theo (${stepIdx}/8)`;
+      }
+      const info = getStopInfo(stepIdx);
+      setCallout(info.title, info.text, info.cls);
+      syncStepperUI();
+    }
+
+    function triggerAutoSend() {
+      resetMessenger();
+      isAutoMode = true;
+      pushMessageOnAn();
+      startNextHop();
+    }
+
+    function toggleFault(mode) {
+      const wasSame = (faultMode === mode);
+      const stuckAt = failedStage;
+
+      if (wasSame) {
+        faultMode = 'none';
+        updateFaultButtonsUI();
+
+        if ((mode === 'ispAn' && stuckAt === 1.5) ||
+            (mode === 'ispBinh' && stuckAt === 6.5) ||
+            (mode === 'offlineBinh' && stuckAt === 7.5)) {
+          failedStage = null;
+          journeyStage = Math.floor(stuckAt);
+          isAutoMode = true;
+          if (mode === 'ispAn') setAnStatus('⏳ Đang gửi lại...', '');
+          binhFoot.textContent = '📡 Đã có mạng lại — Đang nhận tin...';
+          binhFoot.style.color = 'var(--blue)';
+          setCallout('🔧 ĐÃ KHÔI PHỤC MẠNG!', 'Đường truyền đã thông trở lại — gói tin đang chạy tiếp trên sa bàn 3D tới đích!', 'success');
+          syncStepperUI();
+          startNextHop();
+          return;
+        }
+        resetMessenger();
+        setCallout('ĐÃ KHÔI PHỤC MẠNG', 'Cả hai chiều gửi & nhận đều thông suốt. Bấm ➤ để gửi tin nhắn!', 'success');
+        return;
+      }
+
+      if (mode === 'ispAn' && accessType === 'starlink') setAccess('wifi');
+      faultMode = mode;
+      updateFaultButtonsUI();
+      resetMessenger();
+
+      if (mode === 'ispAn') {
+        setCallout('THÍ NGHIỆM: ĐỨT CÁP ISP HÀ NỘI', 'Đã cắt cáp quang từ nhà An ra tòa nhà ISP Hà Nội! Bấm "Gửi" để quan sát điểm tắc trên mô hình 3D.', 'warn');
+      } else if (mode === 'ispBinh') {
+        setCallout('THÍ NGHIỆM: ĐỨT CÁP ISP TP.HCM', 'Đã cắt cáp quang từ tòa nhà ISP TP.HCM tới khu nhà Bình! Bấm "Gửi" để so sánh với khi đứt cáp bên An.', 'warn');
+      } else if (mode === 'offlineBinh') {
+        setCallout('THÍ NGHIỆM: TẮT MẠNG MÁY BÌNH', 'Máy Bình đã tắt mạng (Offline)! Bấm "Gửi" xem tin vượt biển tới sát nhà Bình rồi chờ như thế nào.', 'warn');
+      }
+    }
+
+    function setAccess(type) {
+      accessType = type;
+      document.getElementById('accWifi').className = 'btn btn-chip' + (type === 'wifi' ? ' on-blue' : '');
+      document.getElementById('acc5g').className = 'btn btn-chip' + (type === '5g' ? ' on-blue' : '');
+      document.getElementById('accStar').className = 'btn btn-chip' + (type === 'starlink' ? ' on-blue' : '');
+      if (type === 'wifi') phoneSignal.textContent = '📶 Wi-Fi Đầy';
+      if (type === '5g') phoneSignal.textContent = '📡 5G Đầy';
+      if (type === 'starlink') {
+        phoneSignal.textContent = '🛰️ Starlink';
+        if (faultMode === 'ispAn') { faultMode = 'none'; updateFaultButtonsUI(); }
+      }
+      resetMessenger();
+    }
+
+    function setRxAccess(type) {
+      rxAccessType = type;
+      document.getElementById('rx5g').className = 'btn btn-chip' + (type === '5g' ? ' on-green' : '');
+      document.getElementById('rxWifi').className = 'btn btn-chip' + (type === 'wifi' ? ' on-green' : '');
+      updateBinhPhoneVisual();
+      if (journeyStage > 0 && !isMoving && failedStage === null) {
+        const info = getStopInfo(journeyStage);
+        setCallout(info.title, info.text, info.cls);
+      }
+    }
+
+    document.getElementById('accWifi').addEventListener('click', () => setAccess('wifi'));
+    document.getElementById('acc5g').addEventListener('click', () => setAccess('5g'));
+    document.getElementById('accStar').addEventListener('click', () => setAccess('starlink'));
+    document.getElementById('rx5g').addEventListener('click', () => setRxAccess('5g'));
+    document.getElementById('rxWifi').addEventListener('click', () => setRxAccess('wifi'));
+    btnCutIspAn.addEventListener('click', () => toggleFault('ispAn'));
+    btnCutIspBinh.addEventListener('click', () => toggleFault('ispBinh'));
+    btnOfflineBinh.addEventListener('click', () => toggleFault('offlineBinh'));
+    document.getElementById('btnAutoMsg').addEventListener('click', triggerAutoSend);
+    document.getElementById('btnPhoneSend').addEventListener('click', triggerAutoSend);
+    msgInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') triggerAutoSend(); });
+    document.getElementById('btnStepMsg').addEventListener('click', () => { isAutoMode = false; clearTimeout(autoHoldTimer); startNextHop(); });
+    document.getElementById('btnResetMsg').addEventListener('click', () => resetMessenger());
+    routePills.forEach(p => p.addEventListener('click', () => jumpToStep(Number(p.dataset.step))));
+    document.querySelectorAll('.preset-pill').forEach(p => p.addEventListener('click', () => { msgInput.value = p.dataset.msg; triggerAutoSend(); }));
+
+    /* ============================================================
+       MAIN 3D RENDER LOOP FOR TAB 1
+    ============================================================ */
+    function renderMsgCanvas() {
+      if (activeTab === 't1') {
+        waveTick += 0.045;
+        const { w, h } = getCanvasDims();
+        const stops = get3DStops();
+
+        if (isMoving) {
+          animProgress += 0.032;
+          if (animProgress >= 1) {
+            animProgress = 1;
+            handleStopReached();
+          }
+        }
+
+        let pktPos = null;
+        if (journeyStage > 0 || isMoving || failedStage !== null) {
+          if (isMoving) {
+            const segIdx = Math.floor(targetStage === 1.5 ? 1 : (targetStage === 6.5 ? 6 : (targetStage === 7.5 ? 7 : journeyStage)));
+            const tScaled = (targetStage === 1.5 || targetStage === 6.5 || targetStage === 7.5) ? animProgress * 0.5 : animProgress;
+            pktPos = evalSeg3D(stops, segIdx, tScaled);
+          } else if (failedStage === 1.5) {
+            const p = evalSeg3D(stops, 1, 0.45);
+            pktPos = [p[0] + Math.sin(waveTick * 6) * 4, p[1] + 18, p[2]];
+          } else if (failedStage === 6.5) {
+            const p = evalSeg3D(stops, 6, 0.45);
+            pktPos = [p[0] + Math.sin(waveTick * 6) * 4, p[1] + 18, p[2]];
+          } else if (failedStage === 7.5) {
+            const p = evalSeg3D(stops, 7, 0.5);
+            pktPos = [p[0] + Math.sin(waveTick * 6) * 4, p[1] + 16, p[2]];
+          } else {
+            const s = stops[journeyStage];
+            pktPos = [s[0], s[1] + 22 + Math.sin(waveTick * 3) * 4, s[2]];
+          }
+        }
+
+        if (camMode === 'follow') {
+          if (pktPos) {
+            cam.tTx = pktPos[0] * 0.65;
+            cam.tTy = Math.max(20, pktPos[1] * 0.55);
+            cam.tTz = pktPos[2] * 0.65;
+            cam.tYaw = -pktPos[0] * 0.0009;
+            cam.tPitch = 0.52;
+            cam.tZoom = 1.24;
+          } else {
+            cam.tTx = 0; cam.tTy = 26; cam.tTz = 0;
+            cam.tYaw = 0; cam.tPitch = 0.56; cam.tZoom = 1.0;
+          }
+        }
+
+        cam.yaw   += (cam.tYaw   - cam.yaw)   * 0.1;
+        cam.pitch += (cam.tPitch - cam.pitch) * 0.1;
+        cam.zoom  += (cam.tZoom  - cam.zoom)  * 0.1;
+        cam.tx    += (cam.tTx    - cam.tx)    * 0.1;
+        cam.ty    += (cam.tTy    - cam.ty)    * 0.1;
+        cam.tz    += (cam.tTz    - cam.tz)    * 0.1;
+
+        const skyGrad = mCtx.createLinearGradient(0, 0, 0, h);
+        skyGrad.addColorStop(0, '#7dd3fc');
+        skyGrad.addColorStop(0.45, '#e0f2fe');
+        skyGrad.addColorStop(1, '#dbeafe');
+        mCtx.fillStyle = skyGrad;
+        mCtx.fillRect(0, 0, w, h);
+
+        [[-220, 175, -170], [185, 165, -180], [-20, 195, -210]].forEach(([cx, cy, cz], idx) => {
+          const drift = Math.sin(waveTick * 0.35 + idx * 2) * 28;
+          const cp = project3D(cx + drift, cy, cz, w, h);
+          mCtx.save();
+          mCtx.fillStyle = 'rgba(255,255,255,0.65)';
+          mCtx.beginPath();
+          mCtx.ellipse(cp.x, cp.y, 34 * cp.scale, 13 * cp.scale, 0, 0, Math.PI * 2);
+          mCtx.ellipse(cp.x - 16 * cp.scale, cp.y + 4 * cp.scale, 22 * cp.scale, 10 * cp.scale, 0, 0, Math.PI * 2);
+          mCtx.ellipse(cp.x + 18 * cp.scale, cp.y + 4 * cp.scale, 22 * cp.scale, 10 * cp.scale, 0, 0, Math.PI * 2);
+          mCtx.fill();
+          mCtx.restore();
+        });
+
+        // 1. OCEAN BASE SLAB
+        drawBox3D(mCtx, 0, -24, -10, 690, 20, 380, {
+          top: '#38bdf8', front: '#0284c7', right: '#0369a1', left: '#0284c7', back: '#0369a1'
+        }, w, h);
+
+        for (let rz = -120; rz <= 120; rz += 48) {
+          for (let rx = -95; rx <= 95; rx += 95) {
+            const shift = Math.sin(waveTick * 1.4 + rz) * 8;
+            drawLine3D(mCtx, [rx - 18 + shift, -3.5, rz], [rx + 18 + shift, -3.5, rz], 'rgba(255,255,255,0.42)', 1.8, null, w, h);
+          }
+        }
+
+        // 2. LAND ISLANDS: HANOI & HCMC
+        drawBox3D(mCtx, -225, -4, 66, 224, 5, 198, {
+          top: '#bbf7d0', front: '#78716c', right: '#57534e', left: '#78716c', back: '#57534e'
+        }, w, h);
+        drawPoly3D(mCtx, [[-295,1.4,102],[-148,1.4,102],[-148,1.4,124],[-295,1.4,124]], '#94a3b8', null, 0, w, h, true);
+        drawPoly3D(mCtx, [[-178,1.4,0],[-150,1.4,0],[-150,1.4,124],[-178,1.4,124]], '#94a3b8', null, 0, w, h, true);
+
+        drawBox3D(mCtx, 225, -4, 66, 224, 5, 198, {
+          top: '#bbf7d0', front: '#78716c', right: '#57534e', left: '#78716c', back: '#57534e'
+        }, w, h);
+        drawPoly3D(mCtx, [[148,1.4,102],[295,1.4,102],[295,1.4,124],[148,1.4,124]], '#94a3b8', null, 0, w, h, true);
+        drawPoly3D(mCtx, [[150,1.4,0],[178,1.4,0],[178,1.4,124],[150,1.4,124]], '#94a3b8', null, 0, w, h, true);
+
+        drawLabel3D(mCtx, -238, 4, 154, '📍 HÀ NỘI (Người gửi: An)', '#eff6ff', '#1d4ed8', '#60a5fa', w, h);
+        drawLabel3D(mCtx, 238, 4, 154, '📍 TP.HCM (Người nhận: Bình)', '#f0fdf4', '#15803d', '#4ade80', w, h);
+        drawLabel3D(mCtx, 0, 0, 20, '🌊 CÁP QUANG BIỂN QUỐC TẾ', 'rgba(15,23,42,0.72)', '#e0f2fe', '#38bdf8', w, h);
+
+        // 3. DEPTH-SORTED 3D OBJECTS
+        const sceneItems = [
+          {
+            pos: [0, 30, -136],
+            draw: () => drawDataCenter3D(mCtx, 0, -136, journeyStage === 4 && failedStage === null, (failedStage === 6.5 || failedStage === 7.5), w, h)
+          },
+          { pos: [-112, 12, -62], draw: () => drawCoreHub3D(mCtx, -112, -62, journeyStage === 3 && failedStage === null, '#1d4ed8', w, h) },
+          { pos: [112, 12, -62],  draw: () => drawCoreHub3D(mCtx, 112, -62, journeyStage === 5 && failedStage === null, '#0d9488', w, h) },
+          { pos: [-164, 30, 12],  draw: () => drawIspBuilding3D(mCtx, -164, 12, accessType === 'starlink', journeyStage === 2 && failedStage === null, '#0d9488', w, h) },
+          { pos: [164, 30, 12],   draw: () => drawIspBuilding3D(mCtx, 164, 12, false, journeyStage === 6 && failedStage === null, '#0d9488', w, h) },
+          { pos: [-286, 22, 112], draw: () => drawHouseAn3D(mCtx, -286, 112, journeyStage === 0, w, h) },
+          { pos: [286, 24, 112],  draw: () => drawHouseBinh3D(mCtx, 286, 112, faultMode === 'offlineBinh', w, h) },
+          {
+            pos: accessType === 'wifi' ? [-224, 14, 96] : (accessType === '5g' ? [-210, 42, 76] : [-218, 186, 48]),
+            draw: () => {
+              if (accessType === 'wifi') drawWifiRouter3D(mCtx, -224, 96, journeyStage === 1 && failedStage === null, '#2563eb', w, h);
+              else if (accessType === '5g') drawBtsTower3D(mCtx, -210, 76, journeyStage === 1 && failedStage === null, '#2563eb', w, h);
+              else drawSatellite3D(mCtx, -218, 186, 48, journeyStage === 1 && failedStage === null, w, h);
+            }
+          },
+          {
+            pos: rxAccessType === 'wifi' ? [224, 14, 96] : [210, 42, 76],
+            draw: () => {
+              if (rxAccessType === 'wifi') drawWifiRouter3D(mCtx, 224, 96, journeyStage === 7 && failedStage === null, '#16a34a', w, h);
+              else drawBtsTower3D(mCtx, 210, 76, journeyStage === 7 && failedStage === null, '#16a34a', w, h);
+            }
+          },
+          { pos: [-318, 10, 52],  draw: () => drawTree3D(mCtx, -318, 52, 0.95, w, h) },
+          { pos: [-248, 10, 26],  draw: () => drawTree3D(mCtx, -248, 26, 0.85, w, h) },
+          { pos: [318, 10, 52],   draw: () => drawTree3D(mCtx, 318, 52, 0.95, w, h) },
+          { pos: [248, 10, 26],   draw: () => drawTree3D(mCtx, 248, 26, 0.85, w, h) }
+        ];
+
+        sceneItems.forEach(item => {
+          item.depth = project3D(item.pos[0], item.pos[1], item.pos[2], w, h).depth;
+        });
+        sceneItems.sort((a, b) => b.depth - a.depth);
+        sceneItems.forEach(item => item.draw());
+
+        // 4. DRAW 3D NETWORK LINKS
+        const effectiveProg = failedStage !== null ? failedStage : (isMoving ? targetStage : journeyStage);
+        for (let i = 0; i < stops.length - 1; i++) {
+          const isSendSide = i < 4;
+          const isWireless = (i === 0 || i === 7 || (accessType === 'starlink' && i === 1));
+          const isCutAn = (faultMode === 'ispAn' && accessType !== 'starlink' && i === 1);
+          const isCutBinh = (faultMode === 'ispBinh' && i === 6);
+          const isOffBinh = (faultMode === 'offlineBinh' && i === 7);
+          const isFaultLink = isCutAn || isCutBinh || isOffBinh;
+
+          const passed = !isFaultLink && (effectiveProg > i + 0.55);
+          const activeCol = isSendSide ? '#0084ff' : '#16a34a';
+          const col = isFaultLink ? '#dc2626' : (passed ? activeCol : 'rgba(71, 85, 105, 0.45)');
+          const lw = passed ? 4.2 : (isFaultLink ? 3.5 : 2.5);
+
+          drawCurve3D(mCtx, stops, i, col, lw, isWireless || isFaultLink, passed, w, h);
+        }
+
+        // 5. 3D FAULT MARKERS
+        if (faultMode === 'ispAn' && accessType !== 'starlink') {
+          const fp = evalSeg3D(stops, 1, 0.5);
+          drawLabel3D(mCtx, fp[0], fp[1] + 18, fp[2], '✂️ ĐỨT CÁP ISP AN', '#fee2e2', '#b91c1c', '#dc2626', w, h);
+        }
+        if (faultMode === 'ispBinh') {
+          const fp = evalSeg3D(stops, 6, 0.5);
+          drawLabel3D(mCtx, fp[0], fp[1] + 18, fp[2], '✂️ ĐỨT CÁP ISP BÌNH', '#fee2e2', '#b91c1c', '#dc2626', w, h);
+        }
+        if (faultMode === 'offlineBinh') {
+          const fp = evalSeg3D(stops, 7, 0.55);
+          drawLabel3D(mCtx, fp[0], fp[1] + 16, fp[2], '🚫 CHẶN (OFFLINE)', '#fee2e2', '#b91c1c', '#dc2626', w, h);
+        }
+
+        // 6. FLOATING 3D STRUCTURE LABELS (1..7)
+        const maxR = failedStage !== null ? Math.floor(failedStage) : journeyStage;
+        const lblAccAn = accessType === 'wifi' ? 'Wi-Fi An' : (accessType === '5g' ? 'Trạm 5G An' : 'Vệ tinh LEO');
+        const lblAccBinh = rxAccessType === 'wifi' ? 'Wi-Fi Bình' : 'Trạm 5G Bình';
+
+        drawLabel3D(mCtx, stops[1][0], stops[1][1] + (accessType === 'wifi' ? 24 : 20), stops[1][2], lblAccAn, '#ffffff', '#1e3a8a', '#93c5fd', w, h, 1, journeyStage === 1 ? '#f25c05' : (maxR > 1 ? '#0084ff' : '#64748b'));
+        drawLabel3D(mCtx, stops[2][0], 78, stops[2][2], accessType === 'starlink' ? 'Gateway' : 'ISP Hà Nội', '#ffffff', '#0f766e', '#5eead4', w, h, 2, journeyStage === 2 ? '#f25c05' : (maxR > 2 ? '#0084ff' : '#64748b'));
+        drawLabel3D(mCtx, stops[3][0], 44, stops[3][2], 'Core (Đi)', '#ffffff', '#002060', '#93c5fd', w, h, 3, journeyStage === 3 ? '#f25c05' : (maxR > 3 ? '#0084ff' : '#64748b'));
+        drawLabel3D(mCtx, stops[4][0], 74, stops[4][2], '☁️ Meta Data Center', '#ffffff', '#6d28d9', '#c4b5fd', w, h, 4, journeyStage === 4 ? '#f25c05' : (maxR > 4 ? '#7c3aed' : '#64748b'));
+        drawLabel3D(mCtx, stops[5][0], 44, stops[5][2], 'Core (Về)', '#ffffff', '#0f766e', '#5eead4', w, h, 5, journeyStage === 5 ? '#f25c05' : (maxR > 5 ? '#16a34a' : '#64748b'));
+        drawLabel3D(mCtx, stops[6][0], 78, stops[6][2], 'ISP TP.HCM', '#ffffff', '#0f766e', '#5eead4', w, h, 6, journeyStage === 6 ? '#f25c05' : (maxR > 6 ? '#16a34a' : '#64748b'));
+        drawLabel3D(mCtx, stops[7][0], stops[7][1] + (rxAccessType === 'wifi' ? 24 : 20), stops[7][2], lblAccBinh, '#ffffff', '#14532d', '#86efac', w, h, 7, journeyStage === 7 ? '#f25c05' : (maxR > 7 ? '#16a34a' : '#64748b'));
+
+        // 7. 3D GLOWING MESSENGER PACKET BUBBLE
+        if (pktPos) {
+          const pp = project3D(pktPos[0], pktPos[1], pktPos[2], w, h);
+          const isFailed = failedStage !== null;
+          const isRecv = (isMoving ? targetStage > 4 : journeyStage > 4);
+          const col = isFailed ? '#dc2626' : (isRecv ? '#16a34a' : '#f25c05');
+
+          mCtx.save();
+          const pulse = 1 + Math.sin(waveTick * 5) * 0.14;
+          mCtx.beginPath();
+          mCtx.arc(pp.x, pp.y, 24 * pp.scale * pulse, 0, Math.PI * 2);
+          mCtx.fillStyle = isFailed ? 'rgba(220,38,38,0.22)' : (isRecv ? 'rgba(22,163,74,0.22)' : 'rgba(242,92,5,0.25)');
+          mCtx.fill();
+
+          mCtx.shadowColor = col;
+          mCtx.shadowBlur = 14;
+          const bw = 42 * Math.max(0.82, pp.scale);
+          const bh = 28 * Math.max(0.82, pp.scale);
+          drawRRect(mCtx, pp.x - bw / 2, pp.y - bh / 2, bw, bh, bh / 2);
+          mCtx.fillStyle = col;
+          mCtx.fill();
+          mCtx.lineWidth = 2.5;
+          mCtx.strokeStyle = '#ffffff';
+          mCtx.stroke();
+          mCtx.shadowBlur = 0;
+
+          mCtx.font = `${Math.round(15 * Math.max(0.85, pp.scale))}px Segoe UI Emoji, sans-serif`;
+          mCtx.textAlign = 'center';
+          mCtx.fillText(isFailed ? (failedStage === 1.5 ? '❌' : '⏳') : '💬', pp.x, pp.y + 5);
+          mCtx.restore();
+        }
+      }
+      requestAnimationFrame(renderMsgCanvas);
+    }
+
+    /* ============================================================
+       TAB 2: CORE NETWORK, ROUTER QUEUE & PACKET LOSS
+    ============================================================ */
+    const coreCanvas = document.getElementById('coreCanvas');
+    const cCtx = coreCanvas.getContext('2d');
+    const MAX_BUF = 5;
+
+    let coreRunning = true;
+    let arrivalRate = 1.5, serviceRate = 2.3;
+    let pktSeq = 0, cntIn = 0, cntOk = 0, cntDrop = 0;
+    let r1Queue = [], flying = [], droppedFX = [];
+    let lastSpawn = 0, lastFwd = 0;
+
+    function updateCnt2() {
+      document.getElementById('cntIn').textContent = cntIn;
+      document.getElementById('cntOk').textContent = cntOk;
+      document.getElementById('cntDrop').textContent = cntDrop;
+    }
+
+    function setTraffic(m) {
+      ['modeSlow', 'modeMed', 'modeFast'].forEach(id => document.getElementById(id).className = 'btn btn-chip');
+      if (m === 'slow') { arrivalRate = 1.4; serviceRate = 2.4; document.getElementById('modeSlow').classList.add('on-green'); }
+      if (m === 'med')  { arrivalRate = 2.4; serviceRate = 2.2; document.getElementById('modeMed').classList.add('on-amber'); }
+      if (m === 'fast') { arrivalRate = 4.6; serviceRate = 1.8; document.getElementById('modeFast').classList.add('on-red'); }
+    }
+
+    document.getElementById('modeSlow').addEventListener('click', () => setTraffic('slow'));
+    document.getElementById('modeMed').addEventListener('click', () => setTraffic('med'));
+    document.getElementById('modeFast').addEventListener('click', () => setTraffic('fast'));
+    document.getElementById('btnPause2').addEventListener('click', (e) => { coreRunning = !coreRunning; e.target.textContent = coreRunning ? '⏸ Tạm dừng' : '▶ Tiếp tục'; });
+    document.getElementById('btnBurst').addEventListener('click', () => { for (let i = 0; i < 5; i++) setTimeout(() => spawnToR1(), i * 85); });
+    document.getElementById('btnReset2').addEventListener('click', () => { r1Queue = []; flying = []; droppedFX = []; pktSeq = 0; cntIn = 0; cntOk = 0; cntDrop = 0; updateCnt2(); });
+
+    function resizeCoreCanvas() {
+      const rect = coreCanvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      coreCanvas.width = rect.width * dpr;
+      coreCanvas.height = rect.height * dpr;
+      cCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function getCorePos() {
+      const w = coreCanvas.parentElement.getBoundingClientRect().width || 900;
+      const h = coreCanvas.parentElement.getBoundingClientRect().height || 360;
+      const cy = h * 0.56;
+      return {
+        w, h, cy,
+        client: { x: w * 0.08, y: cy }, r1: { x: w * 0.30, y: cy },
+        r2: { x: w * 0.53, y: cy - h * 0.24 }, r3: { x: w * 0.53, y: cy + h * 0.24 },
+        r4: { x: w * 0.74, y: cy }, server: { x: w * 0.92, y: cy }
+      };
+    }
+
+    function spawnToR1() { pktSeq++; flying.push({ id: pktSeq, phase: 'in', route: 'in', seg: 0, t: 0, speed: 0.032, color: '#2563eb' }); }
+
+    function arriveR1(id) {
+      cntIn++;
+      const p = getCorePos();
+      if (r1Queue.length < MAX_BUF) r1Queue.push(id);
+      else { cntDrop++; droppedFX.push({ id, x: p.r1.x, y: p.r1.y + 30, vy: 1.8, life: 0, maxLife: 54 }); }
+      updateCnt2();
+    }
+
+    function fwdFromR1() {
+      if (!r1Queue.length) return;
+      const id = r1Queue.shift();
+      const top = id % 2 === 1;
+      flying.push({ id, phase: 'out', route: top ? 'top' : 'bot', seg: 0, t: 0, speed: 0.024, color: top ? '#2563eb' : '#0d9488' });
+    }
+
+    function renderCore(now) {
+      if (activeTab === 't2') {
+        const p = getCorePos();
+        const { w, h } = p;
+
+        if (coreRunning) {
+          if (now - lastSpawn >= 1000 / arrivalRate) { lastSpawn = now; spawnToR1(); }
+          if (now - lastFwd >= 1000 / serviceRate) { lastFwd = now; fwdFromR1(); }
+
+          for (let i = flying.length - 1; i >= 0; i--) {
+            const f = flying[i]; f.t += f.speed;
+            if (f.t >= 1) {
+              f.t = 0; f.seg++;
+              if (f.seg >= (f.phase === 'in' ? 1 : 3)) {
+                flying.splice(i, 1);
+                if (f.phase === 'in') arriveR1(f.id); else { cntOk++; updateCnt2(); }
+              }
+            }
+          }
+          for (let i = droppedFX.length - 1; i >= 0; i--) {
+            const d = droppedFX[i]; d.life++; d.y += d.vy; d.vy += 0.08;
+            if (d.life >= d.maxLife) droppedFX.splice(i, 1);
+          }
+        }
+
+        cCtx.clearRect(0, 0, w, h);
+        cCtx.save();
+        drawRRect(cCtx, w * 0.21, h * 0.12, w * 0.61, h * 0.78, 42);
+        cCtx.fillStyle = 'rgba(255,255,255,0.8)'; cCtx.fill();
+        cCtx.setLineDash([8, 6]); cCtx.strokeStyle = '#93c5fd'; cCtx.lineWidth = 2.5; cCtx.stroke();
+        cCtx.restore();
+
+        cCtx.fillStyle = '#64748b'; cCtx.font = '800 12px Segoe UI, sans-serif'; cCtx.textAlign = 'center';
+        cCtx.fillText('☁️ MẠNG LÕI INTERNET (CHUYỂN MẠCH GÓI — STORE-AND-FORWARD)', w * 0.515, h * 0.18);
+
+        function ln(a, b, col, lw, dash) {
+          cCtx.save(); cCtx.beginPath(); cCtx.moveTo(a.x, a.y); cCtx.lineTo(b.x, b.y);
+          cCtx.strokeStyle = col; cCtx.lineWidth = lw; if (dash) cCtx.setLineDash([5, 5]); cCtx.stroke(); cCtx.restore();
+        }
+        ln(p.client, p.r1, '#94a3b8', 6);
+        ln(p.r1, p.r2, '#93c5fd', 5); ln(p.r2, p.r4, '#93c5fd', 5);
+        ln(p.r1, p.r3, '#5eead4', 5); ln(p.r3, p.r4, '#5eead4', 5);
+        ln(p.r2, p.r3, '#cbd5e1', 2.5, true); ln(p.r4, p.server, '#94a3b8', 6);
+
+        const sw = 34, sh = 28, gap = 5;
+        const tw = MAX_BUF * sw + (MAX_BUF + 1) * gap;
+        const tx = p.r1.x - tw / 2, ty = p.r1.y - 82;
+        const isFull = r1Queue.length >= MAX_BUF;
+
+        drawRRect(cCtx, tx, ty, tw, sh + 14, 10);
+        cCtx.fillStyle = isFull ? '#fef2f2' : '#ffffff'; cCtx.fill();
+        cCtx.lineWidth = 2.5; cCtx.strokeStyle = isFull ? '#dc2626' : '#2563eb'; cCtx.stroke();
+
+        cCtx.beginPath(); cCtx.moveTo(p.r1.x, ty + sh + 14); cCtx.lineTo(p.r1.x, p.r1.y - 26);
+        cCtx.strokeStyle = isFull ? '#dc2626' : '#2563eb'; cCtx.lineWidth = 3; cCtx.stroke();
+
+        cCtx.font = '800 12px Segoe UI, sans-serif'; cCtx.textAlign = 'center';
+        cCtx.fillStyle = isFull ? '#dc2626' : '#002060';
+        cCtx.fillText(isFull ? '⚠️ BỘ ĐỆM R1 ĐẦY (5/5)!' : `Bộ đệm R1 (${r1Queue.length}/${MAX_BUF})`, p.r1.x, ty - 8);
+
+        for (let i = 0; i < MAX_BUF; i++) {
+          const sx = tx + gap + i * (sw + gap), sy = ty + 7;
+          drawRRect(cCtx, sx, sy, sw, sh, 6);
+          if (i < r1Queue.length) {
+            cCtx.fillStyle = isFull ? '#ef4444' : (r1Queue.length >= 4 ? '#f59e0b' : '#2563eb'); cCtx.fill();
+            cCtx.fillStyle = '#fff'; cCtx.font = '800 11px Segoe UI, sans-serif';
+            cCtx.fillText('#' + r1Queue[i], sx + sw / 2, sy + 18);
+          } else {
+            cCtx.fillStyle = '#f1f5f9'; cCtx.fill(); cCtx.strokeStyle = '#cbd5e1'; cCtx.lineWidth = 1.5; cCtx.stroke();
+          }
+        }
+
+        flying.forEach(f => {
+          const pts = f.phase === 'in' ? [p.client, p.r1] : (f.route === 'top' ? [p.r1, p.r2, p.r4, p.server] : [p.r1, p.r3, p.r4, p.server]);
+          const a = pts[f.seg], b = pts[f.seg + 1];
+          const px = a.x + (b.x - a.x) * f.t, py = a.y + (b.y - a.y) * f.t;
+          cCtx.beginPath(); cCtx.arc(px, py, 10, 0, Math.PI * 2);
+          cCtx.fillStyle = f.color; cCtx.fill(); cCtx.lineWidth = 2.5; cCtx.strokeStyle = '#fff'; cCtx.stroke();
+        });
+
+        droppedFX.forEach(d => {
+          const blink = Math.floor(d.life / 4) % 2 === 0;
+          cCtx.save(); cCtx.globalAlpha = 1 - d.life / d.maxLife;
+          cCtx.beginPath(); cCtx.arc(d.x, d.y, 12, 0, Math.PI * 2);
+          cCtx.fillStyle = blink ? '#dc2626' : '#fca5a5'; cCtx.fill();
+          cCtx.fillStyle = '#fff'; cCtx.font = '900 12px Segoe UI, sans-serif'; cCtx.textAlign = 'center';
+          cCtx.fillText('✕', d.x, d.y + 4);
+          cCtx.fillStyle = '#dc2626'; cCtx.font = '900 13px Segoe UI, sans-serif';
+          cCtx.fillText(`MẤT GÓI #${d.id}!`, d.x, d.y + 26); cCtx.restore();
+        });
+
+        drawBoxNode(cCtx, p.client.x, p.client.y, 76, 60, '#002060', '📱', 'Máy An');
+        drawBoxNode(cCtx, p.server.x, p.server.y, 76, 60, '#16a34a', '🖥️', 'Server');
+        drawCircleNode(cCtx, p.r1.x, p.r1.y, 27, isFull ? '#dc2626' : '#2563eb', 'R1', 'Bộ đệm');
+        drawCircleNode(cCtx, p.r2.x, p.r2.y, 22, '#002060', 'R2');
+        drawCircleNode(cCtx, p.r3.x, p.r3.y, 22, '#0d9488', 'R3');
+        drawCircleNode(cCtx, p.r4.x, p.r4.y, 23, '#002060', 'R4');
+      }
+      requestAnimationFrame(renderCore);
+    }
+
+    /* ============================================================
+       TAB 3: BOTTLENECK & THROUGHPUT SIMULATOR
+    ============================================================ */
+    const pipeCanvas = document.getElementById('pipeCanvas');
+    const pCtx = pipeCanvas.getContext('2d');
+    const rngRs = document.getElementById('rngRs');
+    const rngRc = document.getElementById('rngRc');
+    let rs = 80, rc = 20, th = 20;
+
+    const pipeBalls = Array.from({ length: 36 }, (_, i) => ({
+      pos: i / 36, lane: (Math.random() - 0.5) * 0.72, r: 5 + Math.random() * 2.5
+    }));
+
+    function updateM3() {
+      rs = Number(rngRs.value); rc = Number(rngRc.value); th = Math.min(rs, rc);
+      document.getElementById('txtRs').textContent = rs + ' Mbps';
+      document.getElementById('txtRc').textContent = rc + ' Mbps';
+      document.getElementById('tRs').textContent = rs;
+      document.getElementById('tRc').textContent = rc;
+      document.getElementById('tAns').textContent = th + ' Mbps';
+      document.getElementById('tTime').textContent = (19.2 / th).toFixed(2) + ' giây';
+      document.getElementById('boxRs').classList.toggle('bottleneck', rs < rc);
+      document.getElementById('boxRc').classList.toggle('bottleneck', rc < rs);
+    }
+    rngRs.addEventListener('input', updateM3);
+    rngRc.addEventListener('input', updateM3);
+
+    function resizePipeCanvas() {
+      const rect = pipeCanvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      pipeCanvas.width = rect.width * dpr;
+      pipeCanvas.height = rect.height * dpr;
+      pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function renderPipes() {
+      if (activeTab === 't3') {
+        const w = pipeCanvas.parentElement.getBoundingClientRect().width || 900;
+        const h = pipeCanvas.parentElement.getBoundingClientRect().height || 285;
+        pCtx.clearRect(0, 0, w, h);
+
+        const cy = h * 0.54, leftX = 94, midX = w / 2, rightX = w - 94;
+        const h1 = 24 + (rs / 100) * 102, h2 = 24 + (rc / 100) * 102;
+        const bn1 = rs < rc, bn2 = rc < rs;
+
+        drawRRect(pCtx, leftX, cy - h1 / 2, midX - leftX - 26, h1, 12);
+        pCtx.fillStyle = bn1 ? 'rgba(220,38,38,0.14)' : 'rgba(37,99,235,0.14)';
+        pCtx.fill(); pCtx.lineWidth = 3.5; pCtx.strokeStyle = bn1 ? '#dc2626' : '#2563eb'; pCtx.stroke();
+
+        drawRRect(pCtx, midX + 26, cy - h2 / 2, rightX - (midX + 26), h2, 12);
+        pCtx.fillStyle = bn2 ? 'rgba(220,38,38,0.14)' : 'rgba(242,92,5,0.14)';
+        pCtx.fill(); pCtx.lineWidth = 3.5; pCtx.strokeStyle = bn2 ? '#dc2626' : '#f25c05'; pCtx.stroke();
+
+        const spd = 0.0018 + (th / 100) * 0.0075;
+        pipeBalls.forEach(b => {
+          b.pos += spd; if (b.pos > 1) b.pos -= 1;
+          const x = leftX + 10 + b.pos * (rightX - leftX - 20);
+          const inL = x < midX;
+          const spread = (inL && rs > rc) ? h1 * 0.72 : Math.min(h1, h2) * 0.72;
+          const y = cy + b.lane * (spread / 2);
+          if (Math.abs(x - midX) > 24) {
+            pCtx.beginPath(); pCtx.arc(x, y, b.r, 0, Math.PI * 2);
+            pCtx.fillStyle = inL ? '#2563eb' : '#16a34a'; pCtx.fill();
+          }
+        });
+
+        pCtx.textAlign = 'center'; pCtx.font = '900 14px Segoe UI, sans-serif';
+        pCtx.fillStyle = bn1 ? '#dc2626' : '#1e40af';
+        pCtx.fillText(bn1 ? `🔻 NÚT THẮT CỔ CHAI (Rs = ${rs} Mbps)` : `Wi-Fi / 4G: ${rs} Mbps`, (leftX + midX - 26) / 2, cy - h1 / 2 - 14);
+        pCtx.fillStyle = bn2 ? '#dc2626' : '#c2410c';
+        pCtx.fillText(bn2 ? `🔻 NÚT THẮT CỔ CHAI (Rc = ${rc} Mbps)` : `Mạng lõi: ${rc} Mbps`, (midX + 26 + rightX) / 2, cy - h2 / 2 - 14);
+        if (rs === rc) { pCtx.fillStyle = '#16a34a'; pCtx.fillText('✅ CÂN BẰNG TỐI ƯU — KHÔNG BỊ NGHẼN', midX, 24); }
+
+        drawBoxNode(pCtx, 46, cy, 76, 62, '#002060', '📱', 'Máy An');
+        drawCircleNode(pCtx, midX, cy, 28, '#0f172a', 'Router');
+        drawBoxNode(pCtx, w - 46, cy, 76, 62, '#16a34a', '🖥️', 'Server');
+      }
+      requestAnimationFrame(renderPipes);
+    }
+
+    /* ============================================================
+       TAB 4: TCP/IP ENCAPSULATION (SHOPEE METAPHOR)
+    ============================================================ */
+    const t4Data = {
+      app: { pdu: 'PDU: Message', col: '#7c3aed', bg: '#f5f3ff', tip: '🛍️ Giống Shopee: Món hàng (nội dung tin nhắn) cần gửi', tags: ['App: Messenger', 'HTTPS'], tcp: false, ip: false, mac: false },
+      trans: { pdu: 'PDU: Segment', col: '#1d4ed8', bg: '#eff6ff', tip: '📦 Giống Shopee: Đóng thùng & dán mã đơn hàng (Port + Thứ tự)', tags: ['TCP Header', 'Port: 54321 ➜ 443', 'Seq #1'], tcp: true, ip: false, mac: false },
+      net: { pdu: 'PDU: Datagram', col: '#0d9488', bg: '#f0fdfa', tip: '📍 Giống Shopee: Ghi địa chỉ nhà gửi & nhà nhận (IP)', tags: ['IP Header', 'IP An ➜ IP Server Meta'], tcp: true, ip: true, mac: false },
+      link: { pdu: 'PDU: Frame ➜ Bits', col: '#f25c05', bg: '#fff7ed', tip: '🚚 Giống Shopee: Lên xe giao chặng đầu (MAC Wi-Fi & sóng 0101)', tags: ['MAC: Router Wi-Fi', 'FCS', 'Sóng 010101...'], tcp: true, ip: true, mac: true }
+    };
+
+    const layerTiles = document.querySelectorAll('.layer-tile');
+    const railBall = document.getElementById('railBall');
+    const bitsTxt = document.getElementById('bitsTxt');
+    const srvLabel = document.getElementById('srvLabel');
+    let t4Timers = [];
+
+    function alignRailBall() {
+      const act = document.querySelector('.layer-tile.active');
+      if (act) railBall.style.top = (act.offsetTop + act.offsetHeight / 2 - 14) + 'px';
+    }
+
+    function showT4(key) {
+      const d = t4Data[key];
+      layerTiles.forEach(t => t.classList.toggle('active', t.dataset.layer === key));
+      alignRailBall();
+      document.getElementById('envTcp').classList.toggle('env-off', !d.tcp);
+      document.getElementById('envIp').classList.toggle('env-off', !d.ip);
+      document.getElementById('envMac').classList.toggle('env-off', !d.mac);
+      const pdu = document.getElementById('pduTag');
+      pdu.textContent = d.pdu; pdu.style.color = d.col; pdu.style.background = d.bg;
+      document.getElementById('shopeeTip').textContent = d.tip;
+      document.getElementById('kvTags').innerHTML = d.tags.map(x => `<span class="kv-pill">${x}</span>`).join('');
+    }
+
+    layerTiles.forEach(t => t.addEventListener('click', () => showT4(t.dataset.layer)));
+
+    function resetT4() {
+      t4Timers.forEach(clearTimeout); t4Timers = [];
+      layerTiles.forEach(t => t.classList.remove('done'));
+      bitsTxt.classList.remove('go');
+      srvLabel.textContent = '🖥️ Server'; srvLabel.style.background = '#1e293b';
+      document.getElementById('btnPackGo').disabled = false;
+      showT4('app');
+    }
+
+    document.getElementById('btnPackGo').addEventListener('click', () => {
+      resetT4();
+      const btn = document.getElementById('btnPackGo'); btn.disabled = true;
+      ['app', 'trans', 'net', 'link'].forEach((k, i) => {
+        t4Timers.push(setTimeout(() => {
+          showT4(k);
+          document.querySelector(`.layer-tile[data-layer="${k}"]`).classList.add('done');
+          if (k === 'link') { bitsTxt.classList.add('go'); srvLabel.textContent = '🖥️ Đang mở gói...'; srvLabel.style.background = '#f25c05'; }
+        }, 300 + i * 950));
+      });
+      t4Timers.push(setTimeout(() => { btn.disabled = false; srvLabel.textContent = '🖥️ Đã nhận! ✅'; srvLabel.style.background = '#16a34a'; }, 4200));
+    });
+    document.getElementById('btnPackReset').addEventListener('click', resetT4);
+
+    /* ============================================================
+       TAB 5: GAME-SHOW QUIZ
+    ============================================================ */
+    const quizList = [
+      {
+        icon: '📶 ❓ 🌐',
+        q: 'Wi-Fi ở nhà hoặc trên lớp có phải là "Internet" không?',
+        opts: ['Đúng, Wi-Fi chính là Internet', 'Không, Wi-Fi chỉ là chặng nối vào Internet', 'Đúng, miễn điện thoại đủ 3 vạch sóng', 'Không, Wi-Fi là máy chủ Messenger'],
+        ans: 1,
+        ok: 'Chuẩn! Như thí nghiệm đứt cáp ở Chặng 1: Wi-Fi chỉ là mạng truy nhập (Access Network).',
+        bad: 'Nhớ thí nghiệm cắt cáp ISP ở Chặng 1 nhé: Sóng Wi-Fi đầy nhưng mất cáp vẫn không nhắn tin được!'
+      },
+      {
+        icon: '📍 📦',
+        q: 'Trong mô hình TCP/IP, tầng nào gắn địa chỉ IP để tìm đường đi trên Internet?',
+        opts: ['Tầng Ứng dụng (Application)', 'Tầng Giao vận (Transport)', 'Tầng Internet (IP)', 'Tầng Truy nhập mạng (Link/Physical)'],
+        ans: 2,
+        ok: 'Chính xác! Tầng Internet gắn IP Header (giống địa chỉ nhà trên đơn Shopee) để Router dẫn đường.',
+        bad: 'Chưa đúng! Xem lại Vỏ 2 màu xanh ngọc ở Chặng 4 nhé: Tầng Internet gắn địa chỉ IP.'
+      },
+      {
+        icon: '⏳ 🚀',
+        q: 'Wi-Fi nhà 80 Mbps, nhưng đường mạng lõi chỉ 20 Mbps. Tốc độ tải thật là bao nhiêu?',
+        opts: ['100 Mbps (Cộng cả hai)', '50 Mbps (Trung bình cộng)', '80 Mbps (Theo Wi-Fi nhà)', '20 Mbps (Bị kẹt ở nút thắt cổ chai)'],
+        ans: 3,
+        ok: 'Tuyệt vời! Nút thắt cổ chai quyết định tất cả: Throughput = min(80, 20) = 20 Mbps.',
+        bad: 'Thử kéo lại thanh trượt ở Chặng 3 nhé! Đường ống hẹp hơn luôn quyết định tốc độ: min(80, 20) = 20 Mbps.'
+      }
+    ];
+
+    const quizStage = document.getElementById('quizStage');
+    const quizScoreEl = document.getElementById('quizScore');
+    let qIdx = 0, qScore = 0, qHist = [null, null, null];
+
+    function renderQuiz() {
+      quizScoreEl.textContent = `Điểm: ${qScore} / ${quizList.length}`;
+      if (qIdx >= quizList.length) {
+        quizStage.innerHTML = `
+          <div style="font-size:4rem;">${qScore === 3 ? '🏆' : '👏'}</div>
+          <div class="q-big">Hoàn thành: ${qScore} / ${quizList.length} câu đúng!</div>
+          <div style="font-weight:700; color:var(--muted);">${qScore === 3 ? 'Xuất sắc! Cả lớp đã nắm chắc Bài 1!' : 'Cùng xem lại các chặng trước và thử lại nhé!'}</div>
+          <button class="btn btn-orange" id="btnReplayQ" style="padding:0.8rem 1.5rem; font-size:1rem;">↺ Chơi lại từ đầu</button>
+        `;
+        document.getElementById('btnReplayQ').addEventListener('click', () => { qIdx = 0; qScore = 0; qHist = [null, null, null]; renderQuiz(); });
+        return;
+      }
+
+      const item = quizList[qIdx];
+      const lets = ['A', 'B', 'C', 'D'];
+      quizStage.innerHTML = `
+        <div class="q-dots">${qHist.map((h, i) => `<div class="q-dot ${i === qIdx ? 'now' : (h === true ? 'win' : (h === false ? 'lose' : ''))}"></div>`).join('')}</div>
+        <div style="font-size:3rem;">${item.icon}</div>
+        <div class="q-big">Câu ${qIdx + 1}/3: ${item.q}</div>
+        <div class="q-grid">
+          ${item.opts.map((o, i) => `<button class="q-opt" data-i="${i}"><span class="q-let">${lets[i]}</span><span>${o}</span></button>`).join('')}
+        </div>
+        <div class="q-fb" id="qFb">
+          <span id="qFbTxt"></span>
+          <button class="btn btn-navy" id="btnNextQ">${qIdx === 2 ? 'Xem kết quả 🏆' : 'Câu tiếp theo ➜'}</button>
+        </div>
+      `;
+
+      const opts = quizStage.querySelectorAll('.q-opt');
+      opts.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pick = Number(btn.dataset.i);
+          const right = pick === item.ans;
+          qHist[qIdx] = right;
+          if (right) qScore++;
+          quizScoreEl.textContent = `Điểm: ${qScore} / ${quizList.length}`;
+          opts.forEach((b, idx) => { b.disabled = true; if (idx === item.ans) b.classList.add('correct'); });
+          if (!right) btn.classList.add('wrong');
+          const fb = document.getElementById('qFb');
+          fb.className = 'q-fb show ' + (right ? 'ok' : 'bad');
+          document.getElementById('qFbTxt').textContent = right ? '✅ ' + item.ok : '❌ ' + item.bad;
+        });
+      });
+
+      document.getElementById('btnNextQ').addEventListener('click', () => { qIdx++; renderQuiz(); });
+    }
+
+    /* ============================================================
+       INIT
+    ============================================================ */
+    window.addEventListener('resize', () => {
+      resizeMsgCanvas(); resizeCoreCanvas(); resizePipeCanvas(); alignRailBall();
+    });
+
+    resizeMsgCanvas();
+    updateFaultButtonsUI();
+    syncStepperUI();
+    updateM3();
+    showT4('app');
+    renderQuiz();
+    requestAnimationFrame(renderMsgCanvas);
+    requestAnimationFrame(renderCore);
+    requestAnimationFrame(renderPipes);
+  </script>
+</body>
+</html>

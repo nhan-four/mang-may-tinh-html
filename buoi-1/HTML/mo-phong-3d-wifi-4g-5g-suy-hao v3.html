@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô phỏng 3D: Wi-Fi vs 4G vs 5G &amp; Suy hao sóng (Đâm xuyên / Đi xa)</title>
+  <style>
+    :root {
+      --navy: #002060;
+      --orange: #f25c05;
+      --wifi: #2563eb;
+      --g4: #d97706;
+      --g5: #7c3aed;
+      --green: #16a34a;
+      --red: #dc2626;
+      --glass: rgba(255, 255, 255, 0.90);
+      --border: rgba(255, 255, 255, 0.72);
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      background: #cfe8ff;
+      color: #0f172a;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    /* ===== TOP-LEFT HUD ===== */
+    .hud-top-left {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-width: calc(100vw - 24px);
+    }
+
+    .title-pill {
+      background: var(--navy);
+      color: #fff;
+      padding: 7px 14px;
+      border-radius: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 900;
+      font-size: 0.98rem;
+      box-shadow: var(--shadow);
+      width: fit-content;
+    }
+
+    .title-badge {
+      background: var(--orange);
+      color: #fff;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 900;
+    }
+
+    .glass-bar {
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 5px;
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow);
+      align-items: center;
+    }
+
+    .bar-lbl {
+      font-size: 0.74rem;
+      font-weight: 900;
+      color: var(--navy);
+      padding: 0 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.16s ease;
+      font-family: inherit;
+      background: rgba(241, 245, 249, 0.95);
+      color: #334155;
+    }
+    .btn:hover { transform: translateY(-1px); background: #fff; }
+    .btn:active { transform: scale(0.97); }
+
+    .btn.on-wifi   { background: var(--wifi); color: #fff; box-shadow: 0 3px 10px rgba(37,99,235,0.35); }
+    .btn.on-4g     { background: var(--g4); color: #fff; box-shadow: 0 3px 10px rgba(217,119,6,0.35); }
+    .btn.on-5g     { background: var(--g5); color: #fff; box-shadow: 0 3px 10px rgba(124,58,237,0.35); }
+    .btn.on-auto   { background: var(--green); color: #fff; box-shadow: 0 3px 10px rgba(22,163,74,0.35); }
+    .btn.on-navy   { background: var(--navy); color: #fff; }
+    .btn.on-orange { background: var(--orange); color: #fff; box-shadow: 0 3px 10px rgba(242,92,5,0.35); }
+    .btn.on-red    { background: var(--red); color: #fff; box-shadow: 0 3px 10px rgba(220,38,38,0.35); }
+
+    /* ===== TOP-RIGHT HUD ===== */
+    .hud-top-right {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .cam-hint {
+      background: rgba(15, 23, 42, 0.68);
+      color: #e2e8f0;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 99px;
+      backdrop-filter: blur(6px);
+    }
+
+    /* ===== CENTER TOAST ===== */
+    .event-toast {
+      position: fixed;
+      top: 108px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.9);
+      z-index: 25;
+      background: linear-gradient(135deg, var(--g5), #4f46e5);
+      color: #fff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 0.94rem;
+      box-shadow: 0 10px 26px rgba(124, 58, 237, 0.42);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      white-space: nowrap;
+    }
+    .event-toast.show { opacity: 1; transform: translateX(-50%) scale(1); }
+    .event-toast.warn { background: linear-gradient(135deg, #dc2626, #b91c1c); box-shadow: 0 10px 26px rgba(220,38,38,0.45); }
+    .event-toast.amber { background: linear-gradient(135deg, #d97706, #b45309); box-shadow: 0 10px 26px rgba(217,119,6,0.45); }
+
+    /* ===== BOTTOM WALK & SCENARIO DOCK ===== */
+    .hud-bottom {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 268px;
+      z-index: 20;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .walk-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .walk-slider {
+      flex: 1;
+      min-width: 150px;
+      accent-color: var(--orange);
+      height: 8px;
+      cursor: pointer;
+    }
+
+    .status-line {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--navy);
+      line-height: 1.35;
+    }
+
+    /* ===== BOTTOM-RIGHT SMARTPHONE MONITOR ===== */
+    .phone-hud {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      z-index: 20;
+      width: 244px;
+      background: #0f172a;
+      border-radius: 26px;
+      padding: 8px;
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.38);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .phone-screen {
+      background: #fff;
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-status {
+      background: #f1f5f9;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 900;
+      color: var(--navy);
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2.5px;
+      height: 14px;
+    }
+    .bar {
+      width: 4px;
+      border-radius: 2px;
+      background: #cbd5e1;
+      transition: background 0.18s;
+    }
+    .bar.on     { background: var(--green); }
+    .bar.on.mid { background: var(--g4); }
+    .bar.on.low { background: var(--red); animation: pulseBar 0.7s infinite; }
+
+    @keyframes pulseBar {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .phone-vid {
+      padding: 10px 8px;
+      text-align: center;
+      background: linear-gradient(180deg, #eff6ff, #dbeafe);
+      transition: background 0.25s;
+      position: relative;
+    }
+    .phone-vid.weak { background: linear-gradient(180deg, #fffbeb, #fde68a); }
+    .phone-vid.lost { background: linear-gradient(180deg, #fef2f2, #fecaca); }
+
+    .vid-ic { font-size: 2.15rem; line-height: 1.1; }
+    .vid-lbl { font-weight: 900; font-size: 0.85rem; color: var(--navy); margin-top: 2px; }
+
+    /* Real-time RSSI dBm Meter Bar */
+    .rssi-wrap {
+      padding: 7px 9px 4px;
+      background: #fff;
+      border-top: 1px solid #e2e8f0;
+    }
+    .rssi-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: var(--navy);
+      margin-bottom: 3px;
+    }
+    .rssi-track {
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .rssi-fill {
+      height: 100%;
+      width: 85%;
+      border-radius: 99px;
+      background: var(--green);
+      transition: width 0.2s, background 0.2s;
+    }
+
+    .loss-badge {
+      margin: 4px 8px 0;
+      padding: 4px 7px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-align: center;
+      background: #f0fdf4;
+      color: #15803d;
+      border: 1px solid #bbf7d0;
+    }
+    .loss-badge.warn { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .loss-badge.bad  { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+
+    .phone-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 7px 8px 8px;
+      background: #f8fafc;
+    }
+
+    .pm-box {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 4px 6px;
+      text-align: center;
+    }
+    .pm-box small { display: block; font-size: 0.64rem; font-weight: 800; color: #64748b; text-transform: uppercase; }
+    .pm-box strong { font-size: 0.82rem; font-weight: 900; color: var(--navy); }
+
+    /* ===== MODAL: EXPLANATION & SPEED RACE ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.56);
+      backdrop-filter: blur(6px);
+      display: none;
+      place-items: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: grid; }
+
+    .modal-card {
+      background: #fff;
+      border-radius: 20px;
+      max-width: 960px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 18px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #f1f5f9;
+      padding-bottom: 8px;
+    }
+
+    .cmp-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .c-box {
+      border: 2px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.83rem;
+      font-weight: 700;
+    }
+    .c-box h4 { font-size: 1rem; font-weight: 900; }
+
+    .m-bar { height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 2px; }
+    .m-in { height: 100%; border-radius: 99px; }
+
+    .att-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+    .att-table th, .att-table td {
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      text-align: center;
+    }
+    .att-table th { background: #eff6ff; color: var(--navy); font-weight: 900; }
+    .att-table td:first-child { text-align: left; font-weight: 800; color: var(--navy); }
+
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: linear-gradient(135deg, #002060, #1d4ed8);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+      transition: opacity 0.35s ease;
+    }
+
+    @media (max-width: 900px) {
+      .hud-bottom { right: 12px; }
+      .phone-hud { display: none; }
+      .cmp-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loading-overlay">
+    <div style="font-size:3rem;">📡🧱🛗</div>
+    <h2 id="load-title">Đang dựng mô phỏng 3D Sóng vô tuyến &amp; Suy hao...</h2>
+    <p id="load-sub" style="opacity:0.85; max-width:460px;">Tạo lớp học, tường bê tông chắn sóng, thang máy thép Faraday và 2 trạm BTS 4G/5G.</p>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <!-- Top-Left: Network Mode + Quick Weak-Signal Scenarios -->
+  <div class="hud-top-left">
+    <div class="title-pill">
+      <span class="title-badge">3D RF LAB</span>
+      <span>Wi-Fi vs 4G / 5G &mdash; Khi nào sóng yếu?</span>
+    </div>
+
+    <div class="glass-bar">
+      <span class="bar-lbl">Mạng:</span>
+      <button class="btn on-wifi" id="btnWifi">📶 Wi-Fi</button>
+      <button class="btn" id="btn4g">📡 4G</button>
+      <button class="btn" id="btn5g">⚡ 5G</button>
+      <button class="btn" id="btnAuto">🔄 Tự động (Wi-Fi➜5G➜4G)</button>
+    </div>
+
+    <div class="glass-bar">
+      <span class="bar-lbl">Thử tình huống:</span>
+      <button class="btn on-navy" id="scRoom">🏫 Trong lớp</button>
+      <button class="btn" id="scWall">🧱 Sau tường bê tông</button>
+      <button class="btn" id="scElev">🛗 Trong thang máy</button>
+      <button class="btn" id="scFar">🛣️ Đi thật xa (3.8km)</button>
+      <button class="btn" id="btnRoomConcrete" title="Đổi vách kính lớp học thành tường bê tông dày">🧱 Đóng tường lớp</button>
+    </div>
+  </div>
+
+  <!-- Top-Right: Camera Presets -->
+  <div class="hud-top-right">
+    <div class="glass-bar">
+      <button class="btn on-navy" id="camOverview">🎥 Toàn cảnh</button>
+      <button class="btn" id="camFollow">🚶 Theo sát</button>
+      <button class="btn" id="camTop">🗺️ Từ trên cao</button>
+      <button class="btn on-wifi" id="btnDomes">🔵 Vùng phủ</button>
+      <button class="btn on-orange" id="btnCompare">📊 Bảng suy hao</button>
+    </div>
+    <div class="cam-hint">🖱️ Kéo chuột xoay 360° &bull; Cuộn phóng to/thu nhỏ</div>
+  </div>
+
+  <div class="event-toast" id="eventToast"></div>
+
+  <!-- Bottom Dock: Walk Control + Live Physics Explanation -->
+  <div class="hud-bottom">
+    <div class="walk-row">
+      <button class="btn on-orange" id="btnWalk">▶ Đi bộ xuyên suốt bản đồ</button>
+      <button class="btn" id="btnFast">🚶 Chậm</button>
+      <button class="btn" id="btnReset">↺ Về lớp</button>
+      <span style="font-weight:900; font-size:0.8rem; color:var(--navy);">🏫 0m</span>
+      <input type="range" id="posSlider" class="walk-slider" min="0" max="100" step="0.2" value="5" />
+      <span style="font-weight:900; font-size:0.8rem; color:var(--navy);">🛣️ 3.8 km</span>
+    </div>
+    <div class="status-line" id="statusLine">
+      📶 Trong lớp học: Gần cục phát Wi-Fi, không có vật cản nên tín hiệu căng đét (-51 dBm)!
+    </div>
+  </div>
+
+  <!-- Bottom-Right: Smartphone Monitor with Real dBm & Attenuation -->
+  <div class="phone-hud">
+    <div class="phone-screen">
+      <div class="phone-status">
+        <span id="phNet">📶 Wi-Fi</span>
+        <div class="bars" id="phBars">
+          <span class="bar on" style="height:4px;"></span>
+          <span class="bar on" style="height:7px;"></span>
+          <span class="bar on" style="height:10px;"></span>
+          <span class="bar on" style="height:13px;"></span>
+        </div>
+      </div>
+
+      <div class="phone-vid" id="phVid">
+        <div class="vid-ic" id="phEmoji">🎥😄</div>
+        <div class="vid-lbl" id="phVidTxt">Video HD mượt mà</div>
+      </div>
+
+      <div class="rssi-wrap">
+        <div class="rssi-head">
+          <span>Cường độ sóng (RSSI)</span>
+          <span id="phDbm">-51 dBm</span>
+        </div>
+        <div class="rssi-track"><div class="rssi-fill" id="rssiFill"></div></div>
+      </div>
+
+      <div class="loss-badge" id="lossBadge">✅ Đường truyền thoáng (LOS)</div>
+
+      <div class="phone-metrics">
+        <div class="pm-box">
+          <small>Trạm phát</small>
+          <strong id="phStation">Wi-Fi AP</strong>
+        </div>
+        <div class="pm-box">
+          <small>Khoảng cách</small>
+          <strong id="phDist">4 m</strong>
+        </div>
+        <div class="pm-box">
+          <small>Tốc độ</small>
+          <strong id="phSpeed" style="color:var(--wifi);">250 Mbps</strong>
+        </div>
+        <div class="pm-box">
+          <small>Độ trễ (Ping)</small>
+          <strong id="phPing" style="color:var(--green);">14 ms</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Attenuation & Physics Comparison Modal -->
+  <div class="modal-backdrop" id="compareModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 style="color:var(--navy); font-size:1.2rem; font-weight:900;">📊 Vì sao sóng yếu? &mdash; Quy luật Đâm xuyên &amp; Đi xa</h3>
+        <button class="btn" id="btnCloseModal">✕ Đóng lại (Về 3D)</button>
+      </div>
+
+      <table class="att-table">
+        <thead>
+          <tr>
+            <th>Tình huống / Vật cản</th>
+            <th style="color:var(--wifi);">📶 Wi-Fi (2.4/5 GHz)</th>
+            <th style="color:var(--g4);">📡 4G (700–1800 MHz)</th>
+            <th style="color:var(--g5);">⚡ 5G (3.5 GHz+)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>☀️ Ngoài trời thoáng (LOS)</td>
+            <td>Mạnh trong ~30–50m</td>
+            <td>Rất rộng (3–5 km)</td>
+            <td>Siêu nhanh (~850 Mbps, 5ms)</td>
+          </tr>
+          <tr>
+            <td>🧱 Xuyên tường bê tông dày</td>
+            <td style="color:var(--red);">Suy hao mạnh (-18 dB)</td>
+            <td style="color:var(--green);">Xuyên tốt nhất (-15 dB)</td>
+            <td style="color:var(--red);">Suy hao rất mạnh (-28 dB)</td>
+          </tr>
+          <tr>
+            <td>🛗 Thang máy thép (Lồng Faraday)</td>
+            <td style="color:var(--red);">Chắn gần hết (-40 dB)</td>
+            <td style="color:var(--red);">1 vạch đỏ / Lag (-38 dB)</td>
+            <td style="color:var(--red);">Mất sóng hoàn toàn (-46 dB)</td>
+          </tr>
+          <tr>
+            <td>🛣️ Đi rất xa trạm phát (&gt; 3 km)</td>
+            <td style="color:var(--red);">Mất sóng từ 50m</td>
+            <td style="color:var(--g4);">Vẫn giữ 1–2 vạch sóng</td>
+            <td style="color:var(--red);">Tụt nhanh &amp; mất sóng trước 4G</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="cmp-3">
+        <div class="c-box" style="border-color:#93c5fd; background:#f8fbff;">
+          <h4 style="color:var(--wifi);">1. Suy hao theo khoảng cách</h4>
+          <p style="color:#334155;">Càng rời xa trạm phát, năng lượng sóng tỏa rộng ra không gian nên cường độ (dBm) giảm dần (Free-Space Path Loss).</p>
+        </div>
+        <div class="c-box" style="border-color:#fcd34d; background:#fffdf5;">
+          <h4 style="color:var(--g4);">2. Tần số càng cao &rarr; Xuyên càng kém</h4>
+          <p style="color:#334155;">Sóng <strong>5G</strong> tần số cao truyền dữ liệu cực nhanh nhưng bước sóng ngắn nên dễ bị tường bê tông cản hơn <strong>4G</strong>!</p>
+        </div>
+        <div class="c-box" style="border-color:#fca5a5; background:#fef2f2;">
+          <h4 style="color:var(--red);">3. Lồng kim loại (Thang máy)</h4>
+          <p style="color:#334155;">Vỏ thép thang máy đóng kín hoạt động như <strong>lồng Faraday</strong>, phản xạ và hấp thụ gần như toàn bộ sóng vô tuyến.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load Three.js with fallback CDNs -->
+  <script>
+    (function loadThree() {
+      const urls = [
+        'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+        'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+        'https://unpkg.com/three@0.128.0/build/three.min.js'
+      ];
+      let i = 0;
+      function next() {
+        if (i >= urls.length) {
+          document.getElementById('load-title').textContent = '⚠️ Cần kết nối Internet để tải thư viện 3D (Three.js)';
+          document.getElementById('load-sub').textContent = 'Hãy kết nối Wi-Fi/4G và bấm F5 để tải lại trang.';
+          return;
+        }
+        const s = document.createElement('script');
+        s.src = urls[i++];
+        s.onload = () => init3D();
+        s.onerror = next;
+        document.head.appendChild(s);
+      }
+      next();
+    })();
+  </script>
+
+  <script>
+    function init3D() {
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xcce7ff);
+      scene.fog = new THREE.Fog(0xcce7ff, 75, 220);
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.2, 320);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      /* ==========================================================
+         LIGHTING
+      ========================================================== */
+      scene.add(new THREE.HemisphereLight(0xf0f8ff, 0x6b8e5a, 0.8));
+      const sun = new THREE.DirectionalLight(0xfffbeb, 0.95);
+      sun.position.set(28, 45, 30);
+      sun.castShadow = true;
+      sun.shadow.mapSize.width = 2048;
+      sun.shadow.mapSize.height = 2048;
+      sun.shadow.camera.near = 5;
+      sun.shadow.camera.far = 175;
+      const sd = 75;
+      sun.shadow.camera.left = -sd; sun.shadow.camera.right = sd;
+      sun.shadow.camera.top = sd; sun.shadow.camera.bottom = -sd;
+      sun.shadow.bias = -0.0006;
+      scene.add(sun);
+
+      /* ==========================================================
+         3D SPRITE LABEL BUILDER (DYNAMIC UPDATE SUPPORTED)
+      ========================================================== */
+      function createLabelTexture(text, bgColor, textColor = '#ffffff') {
+        const cvs = document.createElement('canvas');
+        cvs.width = 560; cvs.height = 112;
+        const ctx = cvs.getContext('2d');
+        ctx.clearRect(0, 0, 560, 112);
+        ctx.fillStyle = bgColor;
+        const r = 24;
+        ctx.beginPath();
+        ctx.moveTo(r + 8, 12); ctx.lineTo(552 - r, 12); ctx.quadraticCurveTo(552, 12, 552, 12 + r);
+        ctx.lineTo(552, 100 - r); ctx.quadraticCurveTo(552, 100, 552 - r, 100);
+        ctx.lineTo(r + 8, 100); ctx.quadraticCurveTo(8, 100, 8, 100 - r);
+        ctx.lineTo(8, 12 + r); ctx.quadraticCurveTo(8, 12, r + 8, 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.stroke();
+
+        ctx.fillStyle = textColor;
+        ctx.font = 'bold 38px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 280, 57);
+        return new THREE.CanvasTexture(cvs);
+      }
+
+      function makeLabel(text, bgColor = '#002060', scaleX = 6.6) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: createLabelTexture(text, bgColor), transparent: true, depthTest: false
+        }));
+        sp.scale.set(scaleX, scaleX * 0.2, 1);
+        return sp;
+      }
+
+      function updateLabel(sprite, text, bgColor) {
+        if (sprite.userData.lastKey === text + bgColor) return;
+        sprite.userData.lastKey = text + bgColor;
+        if (sprite.material.map) sprite.material.map.dispose();
+        sprite.material.map = createLabelTexture(text, bgColor);
+        sprite.material.needsUpdate = true;
+      }
+
+      /* ==========================================================
+         GROUND, SIDEWALK, ROAD & SUBURB DISTANCE MARKERS
+      ========================================================== */
+      const grass = new THREE.Mesh(
+        new THREE.PlaneGeometry(300, 180),
+        new THREE.MeshStandardMaterial({ color: 0x86cf6f, roughness: 0.92 })
+      );
+      grass.rotation.x = -Math.PI / 2;
+      grass.position.set(25, 0, 0);
+      grass.receiveShadow = true;
+      scene.add(grass);
+
+      // Sidewalk from X = -26 to X = +94 (length 120)
+      const sidewalk = new THREE.Mesh(
+        new THREE.BoxGeometry(124, 0.16, 7.6),
+        new THREE.MeshStandardMaterial({ color: 0xdbe3ec, roughness: 0.85 })
+      );
+      sidewalk.position.set(34, 0.08, 1.8);
+      sidewalk.receiveShadow = true;
+      scene.add(sidewalk);
+
+      // Asphalt Road parallel in front
+      const road = new THREE.Mesh(
+        new THREE.BoxGeometry(140, 0.12, 7.4),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 })
+      );
+      road.position.set(36, 0.06, 9.2);
+      road.receiveShadow = true;
+      scene.add(road);
+
+      const dashMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      for (let x = -30; x <= 102; x += 5) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.03, 0.22), dashMat);
+        dash.position.set(x, 0.13, 9.2);
+        scene.add(dash);
+      }
+
+      // Suburb Signpost at X = 76
+      const farLbl = makeLabel('🛣️ Ngoại ô — Rất xa trạm BTS!', '#b45309', 8.0);
+      farLbl.position.set(80, 6.2, -3);
+      scene.add(farLbl);
+
+      /* ==========================================================
+         OBSTACLE REGISTRY FOR REAL 3D RAYCASTING!
+         Each obstacle mesh carries userData.matType: 'glass' | 'concrete' | 'elevator'
+      ========================================================== */
+      const obstacleMeshes = [];
+
+      /* ==========================================================
+         ZONE 1: CLASSROOM (X: -26 to -12) WITH TOGGLEABLE WALLS
+      ========================================================== */
+      const roomGroup = new THREE.Group();
+      scene.add(roomGroup);
+
+      const roomFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(14, 0.24, 11),
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6 })
+      );
+      roomFloor.position.set(-19, 0.12, -2.5);
+      roomFloor.receiveShadow = true;
+      roomGroup.add(roomFloor);
+
+      const wallSolidMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0xbae6fd, transparent: true, opacity: 0.34, roughness: 0.1, metalness: 0.1
+      });
+      const concreteDarkMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92 });
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(14, 5.4, 0.4), wallSolidMat);
+      backWall.position.set(-19, 2.8, -7.85);
+      backWall.castShadow = true; backWall.receiveShadow = true;
+      backWall.userData = { matType: 'glass', name: 'Vách lớp học' };
+      roomGroup.add(backWall);
+      obstacleMeshes.push(backWall);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.4, 11), wallSolidMat);
+      leftWall.position.set(-25.85, 2.8, -2.5);
+      leftWall.castShadow = true;
+      roomGroup.add(leftWall);
+
+      // Right wall of classroom (glass by default, can switch to thick concrete!)
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 5.2, 6.2), glassMat);
+      rightWall.position.set(-12.05, 2.7, -4.7);
+      rightWall.userData = { matType: 'glass', name: 'Vách lớp học' };
+      roomGroup.add(rightWall);
+      obstacleMeshes.push(rightWall);
+
+      // Doorway sliding concrete shield (hidden unless "Đóng tường lớp" toggled ON)
+      const roomDoorShield = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.2, 4.6), concreteDarkMat);
+      roomDoorShield.position.set(-12.05, 2.7, 0.65);
+      roomDoorShield.visible = false;
+      roomDoorShield.userData = { matType: 'concrete', name: 'Tường bê tông lớp' };
+      roomGroup.add(roomDoorShield);
+      obstacleMeshes.push(roomDoorShield);
+
+      const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(13.8, 4.4, 0.12), glassMat);
+      frontGlass.position.set(-19, 2.5, 2.9);
+      roomGroup.add(frontGlass);
+
+      const roomRoof = new THREE.Mesh(
+        new THREE.BoxGeometry(14.8, 0.38, 11.6),
+        new THREE.MeshStandardMaterial({ color: 0x002060, roughness: 0.65, transparent: true, opacity: 0.88 })
+      );
+      roomRoof.position.set(-19, 5.6, -2.5);
+      roomRoof.castShadow = true;
+      roomRoof.userData = { matType: 'glass', name: 'Mái lớp học' };
+      roomGroup.add(roomRoof);
+      obstacleMeshes.push(roomRoof);
+
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(14.86, 0.14, 11.66),
+        new THREE.MeshStandardMaterial({ color: 0xf25c05 })
+      );
+      stripe.position.set(-19, 5.4, -2.5);
+      roomGroup.add(stripe);
+
+      // Chalkboard & Desks
+      const board = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.0, 0.12), new THREE.MeshStandardMaterial({ color: 0x14532d }));
+      board.position.set(-19.5, 3.0, -7.58);
+      roomGroup.add(board);
+
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.7 });
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x334155 });
+      [[-22.5, -4.5], [-18.5, -4.5], [-22.5, -1.7], [-18.5, -1.7]].forEach(([dx, dz]) => {
+        const dTop = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.12, 1.05), woodMat);
+        dTop.position.set(dx, 1.12, dz); dTop.castShadow = true;
+        roomGroup.add(dTop);
+        const lap = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.4, 0.05), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        lap.position.set(dx, 1.38, dz - 0.15);
+        roomGroup.add(lap);
+      });
+
+      // Ceiling Wi-Fi AP
+      const apPos = new THREE.Vector3(-18.5, 5.28, -1.5);
+      const apBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 0.78, 0.22, 24),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+      );
+      apBody.position.copy(apPos);
+      roomGroup.add(apBody);
+
+      const apLed = new THREE.Mesh(
+        new THREE.TorusGeometry(0.45, 0.06, 12, 28),
+        new THREE.MeshBasicMaterial({ color: 0x3b82f6 })
+      );
+      apLed.rotation.x = Math.PI / 2;
+      apLed.position.set(apPos.x, apPos.y - 0.11, apPos.z);
+      roomGroup.add(apLed);
+
+      const lblWifi = makeLabel('📶 Wi-Fi AP (Phòng học)', '#2563eb', 6.8);
+      lblWifi.position.set(-19, 7.2, -2.5);
+      scene.add(lblWifi);
+
+      /* ==========================================================
+         ZONE 2: THICK CONCRETE BUILDING / CORRIDOR (X: 15..26)
+         Blocks signals from BTS #1 & BTS #2 via real concrete slab + tall wall!
+      ========================================================== */
+      const concGroup = new THREE.Group();
+      scene.add(concGroup);
+
+      const concMat = new THREE.MeshStandardMaterial({ color: 0x7c8794, roughness: 0.94 });
+      const concStripeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
+
+      // Thick Concrete Back Wall (tall enough to block BTS antenna rays cleanly!)
+      const concBackWall = new THREE.Mesh(new THREE.BoxGeometry(11.5, 11.5, 1.5), concMat);
+      concBackWall.position.set(20.5, 5.75, -1.8);
+      concBackWall.castShadow = true; concBackWall.receiveShadow = true;
+      concBackWall.userData = { matType: 'concrete', name: 'Tường bê tông dày' };
+      concGroup.add(concBackWall);
+      obstacleMeshes.push(concBackWall);
+
+      // Thick Concrete Overhang Roof over sidewalk corridor (so high rays also penetrate concrete)
+      const concRoof = new THREE.Mesh(new THREE.BoxGeometry(11.5, 1.1, 6.2), concMat);
+      concRoof.position.set(20.5, 4.7, 1.5);
+      concRoof.castShadow = true; concRoof.receiveShadow = true;
+      concRoof.userData = { matType: 'concrete', name: 'Trần bê tông dày' };
+      concGroup.add(concRoof);
+      obstacleMeshes.push(concRoof);
+
+      // Front support columns (open front view for camera!)
+      [15.2, 25.8].forEach(cx => {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.9, 4.7, 0.9), concMat);
+        col.position.set(cx, 2.35, 4.1);
+        col.castShadow = true;
+        concGroup.add(col);
+      });
+
+      // Architectural windows painted on upper concrete facade (visual realism)
+      const winMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.25, metalness: 0.4 });
+      for (let wx = 16.5; wx <= 24.5; wx += 2.6) {
+        const w1 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 0.1), winMat);
+        w1.position.set(wx, 7.6, -1.0);
+        concGroup.add(w1);
+        const w2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 0.1), winMat);
+        w2.position.set(wx, 10.0, -1.0);
+        concGroup.add(w2);
+      }
+
+      // Hazard stripe along concrete overhang
+      const cStripe = new THREE.Mesh(new THREE.BoxGeometry(11.54, 0.22, 6.24), concStripeMat);
+      cStripe.position.set(20.5, 4.18, 1.5);
+      concGroup.add(cStripe);
+
+      const lblConc = makeLabel('🧱 Tường bê tông dày (Cản sóng)', '#475569', 8.2);
+      lblConc.position.set(20.5, 13.0, -1.5);
+      scene.add(lblConc);
+
+      /* ==========================================================
+         ZONE 3: STAINLESS-STEEL ELEVATOR SHAFT / FARADAY CAGE (X: 50)
+      ========================================================== */
+      const elevGroup = new THREE.Group();
+      elevGroup.position.set(50, 0, 1.6);
+      scene.add(elevGroup);
+
+      const steelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.24 });
+      const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.75, roughness: 0.3 });
+
+      // Elevator Back Wall (Metal)
+      const elBack = new THREE.Mesh(new THREE.BoxGeometry(4.8, 6.4, 0.35), steelMat);
+      elBack.position.set(0, 3.2, -2.0);
+      elBack.castShadow = true;
+      elBack.userData = { matType: 'elevator', name: 'Thang máy thép (Faraday)' };
+      elevGroup.add(elBack);
+      obstacleMeshes.push(elBack);
+
+      // Elevator Top Cap (Metal)
+      const elTop = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.45, 4.5), darkSteelMat);
+      elTop.position.set(0, 6.4, 0);
+      elTop.castShadow = true;
+      elTop.userData = { matType: 'elevator', name: 'Nóc thép thang máy' };
+      elevGroup.add(elTop);
+      obstacleMeshes.push(elTop);
+
+      // Left & Right Side Steel Doors (Slide closed when student is inside!)
+      const elDoorLeft = new THREE.Mesh(new THREE.BoxGeometry(0.28, 5.8, 3.8), steelMat);
+      elDoorLeft.position.set(-2.35, 2.9, 0);
+      elDoorLeft.userData = { matType: 'elevator', name: 'Cửa thép thang máy' };
+      elevGroup.add(elDoorLeft);
+      obstacleMeshes.push(elDoorLeft);
+
+      const elDoorRight = new THREE.Mesh(new THREE.BoxGeometry(0.28, 5.8, 3.8), steelMat);
+      elDoorRight.position.set(2.35, 2.9, 0);
+      elDoorRight.userData = { matType: 'elevator', name: 'Cửa thép thang máy' };
+      elevGroup.add(elDoorRight);
+      obstacleMeshes.push(elDoorRight);
+
+      // Front slim viewing glass frame so students can see the avatar trapped inside
+      const elFrontGlass = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 5.4, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.24, metalness: 0.6, roughness: 0.15 })
+      );
+      elFrontGlass.position.set(0, 3.0, 2.15);
+      elevGroup.add(elFrontGlass);
+
+      // Red warning light on top of elevator
+      const elevLed = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 14, 14),
+        new THREE.MeshBasicMaterial({ color: 0xdc2626 })
+      );
+      elevLed.position.set(0, 6.85, 1.9);
+      elevGroup.add(elevLed);
+
+      const lblElev = makeLabel('🛗 Thang máy thép (Lồng Faraday)', '#dc2626', 8.4);
+      lblElev.position.set(0, 8.2, 0);
+      elevGroup.add(lblElev);
+
+      /* ==========================================================
+         TWO 3D BTS CELLULAR TOWERS (BTS #1 at X=6, BTS #2 at X=42)
+      ========================================================== */
+      const beacons = [];
+      function buildBts(x, z, text, accentHex) {
+        const g = new THREE.Group();
+        g.position.set(x, 0, z);
+
+        const shelter = new THREE.Mesh(
+          new THREE.BoxGeometry(2.6, 2.2, 2.2),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 })
+        );
+        shelter.position.set(2.4, 1.1, 0);
+        shelter.castShadow = true;
+        g.add(shelter);
+
+        const trMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.35 });
+        const H = 18.5, baseR = 1.6, topR = 0.42;
+        [[1,1],[-1,1],[-1,-1],[1,-1]].forEach(([cx, cz]) => {
+          const p0 = new THREE.Vector3(cx * baseR, 0, cz * baseR);
+          const p1 = new THREE.Vector3(cx * topR, H, cz * topR);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, p0.distanceTo(p1), 8), trMat);
+          leg.position.copy(p0).add(p1).multiplyScalar(0.5);
+          leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize());
+          leg.castShadow = true;
+          g.add(leg);
+        });
+        for (let lv = 1; lv <= 5; lv++) {
+          const f = lv / 5.5, r = baseR + (topR - baseR) * f;
+          const ring = new THREE.Mesh(new THREE.BoxGeometry(r * 2.05, 0.14, r * 2.05), trMat);
+          ring.position.y = H * f;
+          g.add(ring);
+        }
+
+        const pMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+        for (let a = 0; a < 3; a++) {
+          const ang = (a * Math.PI * 2) / 3;
+          const ant = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.2, 0.2), pMat);
+          ant.position.set(Math.cos(ang) * 0.85, H - 0.8, Math.sin(ang) * 0.85);
+          ant.rotation.y = -ang + Math.PI / 2;
+          g.add(ant);
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.8, 0.23), new THREE.MeshBasicMaterial({ color: accentHex }));
+          bar.position.copy(ant.position); bar.rotation.copy(ant.rotation);
+          g.add(bar);
+        }
+
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, 2.4, 8), trMat);
+        spire.position.y = H + 1.2;
+        g.add(spire);
+
+        const bcn = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
+        bcn.position.y = H + 2.4;
+        g.add(bcn);
+        beacons.push(bcn);
+
+        const lb = makeLabel(text, '#0f172a', 7.2);
+        lb.position.set(0, H + 4.2, 0);
+        g.add(lb);
+
+        scene.add(g);
+        return { group: g, antPos: new THREE.Vector3(x, H - 0.6, z) };
+      }
+
+      const bts1 = buildBts(6, -12, '📡 Trạm BTS #1 (4G/5G)', 0x7c3aed);
+      const bts2 = buildBts(42, -12, '📡 Trạm BTS #2 (4G/5G)', 0x7c3aed);
+
+      /* ==========================================================
+         3D COVERAGE DOMES (DYNAMICALLY SCALED FOR 4G vs 5G RANGE!)
+      ========================================================== */
+      const domesGroup = new THREE.Group();
+      scene.add(domesGroup);
+
+      const wifiRadius = 11.2;
+      const wifiDome = new THREE.Mesh(
+        new THREE.SphereGeometry(wifiRadius, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+      );
+      wifiDome.position.set(apPos.x, 0.16, apPos.z);
+      domesGroup.add(wifiDome);
+
+      const wifiRing = new THREE.Mesh(
+        new THREE.RingGeometry(wifiRadius - 0.28, wifiRadius, 48),
+        new THREE.MeshBasicMaterial({ color: 0x2563eb, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+      );
+      wifiRing.rotation.x = -Math.PI / 2;
+      wifiRing.position.set(apPos.x, 0.2, apPos.z);
+      domesGroup.add(wifiRing);
+
+      // Base radius = 1, scaled smoothly: 4G stretches ~46 units, 5G ~33 units!
+      const cellDomeMat1 = new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false });
+      const cellDome1 = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 16, 0, Math.PI * 2, 0, Math.PI / 2), cellDomeMat1);
+      cellDome1.position.set(6, 0.14, -12);
+      domesGroup.add(cellDome1);
+
+      const cellRingMat1 = new THREE.MeshBasicMaterial({ color: 0x7c3aed, side: THREE.DoubleSide, transparent: true, opacity: 0.5 });
+      const cellRing1 = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 56), cellRingMat1);
+      cellRing1.rotation.x = -Math.PI / 2;
+      cellRing1.position.set(6, 0.18, -12);
+      domesGroup.add(cellRing1);
+
+      const cellDomeMat2 = cellDomeMat1.clone();
+      const cellDome2 = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 16, 0, Math.PI * 2, 0, Math.PI / 2), cellDomeMat2);
+      cellDome2.position.set(42, 0.14, -12);
+      domesGroup.add(cellDome2);
+
+      const cellRingMat2 = cellRingMat1.clone();
+      const cellRing2 = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 56), cellRingMat2);
+      cellRing2.rotation.x = -Math.PI / 2;
+      cellRing2.position.set(42, 0.18, -12);
+      domesGroup.add(cellRing2);
+
+      function updateDomeScales(mode) {
+        const rCell = mode === '4g' ? 48 : 34; // Visually proves 4G reaches farther than 5G!
+        const cHex = mode === '4g' ? 0xf59e0b : 0x7c3aed;
+        [cellDome1, cellDome2].forEach(dm => dm.scale.set(rCell, rCell * 0.65, rCell));
+        [cellRing1, cellRing2].forEach(rg => rg.scale.set(rCell, rCell, 1));
+        [cellDomeMat1, cellDomeMat2, cellRingMat1, cellRingMat2].forEach(mt => mt.color.setHex(cHex));
+      }
+      updateDomeScales('5g');
+
+      /* ==========================================================
+         TREES, BACKGROUND BUILDINGS & CARS
+      ========================================================== */
+      function addTree(x, z, s = 1) {
+        const tg = new THREE.Group();
+        tg.position.set(x, 0, z);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * s, 0.32 * s, 2.2 * s, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+        trunk.position.y = 1.1 * s; trunk.castShadow = true; tg.add(trunk);
+        const fm = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 });
+        [[0, 2.7, 0, 1.3], [0.7, 2.3, 0.3, 0.9], [-0.6, 2.4, -0.3, 0.95]].forEach(([fx, fy, fz, fr]) => {
+          const lf = new THREE.Mesh(new THREE.SphereGeometry(fr * s, 10, 8), fm);
+          lf.position.set(fx * s, fy * s, fz * s); lf.castShadow = true; tg.add(lf);
+        });
+        scene.add(tg);
+      }
+      [[-5, -7, 1.1], [31, -6.5, 1.1], [62, -6, 1.2], [74, -8, 1.05], [88, -7, 1.25],
+       [-16, 15.5, 1.1], [10, 15.5, 1.0], [34, 15.5, 1.15], [64, 15.5, 1.1], [86, 15.5, 1.2]].forEach(t => addTree(...t));
+
+      const cityMats = [0xcbd5e1, 0xe2e8f0, 0xbfdbfe].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.78 }));
+      [[-28, -26, 9, 14, 7], [-12, -28, 9, 19, 8], [18, -28, 11, 21, 8], [32, -27, 9, 16, 7], [56, -27, 10, 18, 8]].forEach(([bx, bz, bw, bh, bd], i) => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), cityMats[i % cityMats.length]);
+        b.position.set(bx, bh / 2, bz); b.castShadow = true; b.receiveShadow = true;
+        scene.add(b);
+      });
+
+      const cars = [];
+      function addCar(col, sx, lz, dir) {
+        const cg = new THREE.Group();
+        const bd = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.85, 1.6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 }));
+        bd.position.y = 0.72; bd.castShadow = true; cg.add(bd);
+        const cb = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.65, 1.4), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.15 }));
+        cb.position.set(dir > 0 ? -0.2 : 0.2, 1.38, 0); cg.add(cb);
+        cg.position.set(sx, 0.12, lz);
+        scene.add(cg);
+        cars.push({ mesh: cg, dir, spd: 0.1 + Math.random() * 0.05 });
+      }
+      addCar(0xf25c05, -20, 10.8, 1);
+      addCar(0x2563eb, 68, 7.6, -1);
+      addCar(0x16a34a, 24, 10.8, 1);
+
+      /* ==========================================================
+         3D STUDENT CHARACTER + SMARTPHONE
+      ========================================================== */
+      const student = new THREE.Group();
+      scene.add(student);
+
+      const legGeo = new THREE.CylinderGeometry(0.14, 0.13, 1.05, 10);
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.8 });
+      const leftLeg = new THREE.Mesh(legGeo, pantsMat);
+      leftLeg.position.set(0, 0.55, -0.18); leftLeg.castShadow = true; student.add(leftLeg);
+      const rightLeg = new THREE.Mesh(legGeo, pantsMat);
+      rightLeg.position.set(0, 0.55, 0.18); rightLeg.castShadow = true; student.add(rightLeg);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.05, 0.72), new THREE.MeshStandardMaterial({ color: 0xf25c05, roughness: 0.65 }));
+      torso.position.set(0, 1.52, 0); torso.castShadow = true; student.add(torso);
+
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.78, 0.55), new THREE.MeshStandardMaterial({ color: 0x002060 }));
+      pack.position.set(-0.4, 1.56, 0); pack.castShadow = true; student.add(pack);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), new THREE.MeshStandardMaterial({ color: 0xfde0c2 }));
+      head.position.set(0, 2.38, 0); head.castShadow = true; student.add(head);
+
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      hair.position.set(-0.02, 2.43, 0); student.add(hair);
+
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.78, 8), new THREE.MeshStandardMaterial({ color: 0xf25c05 }));
+      arm.rotation.z = Math.PI / 2.5; arm.position.set(0.45, 1.68, 0.34); student.add(arm);
+
+      const phoneMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.38, 0.22), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      phoneMesh.position.set(0.84, 1.82, 0.34); student.add(phoneMesh);
+
+      // Dynamic floating status badge over student's head (shows Weak / Lost / Penetrating!)
+      const headAlert = makeLabel('', '#dc2626', 5.2);
+      headAlert.position.set(0, 3.65, 0);
+      headAlert.visible = false;
+      student.add(headAlert);
+
+      /* ==========================================================
+         TWO-SEGMENT 3D SIGNAL BEAM (STRONG BEFORE WALL -> WEAK AFTER WALL!)
+      ========================================================== */
+      const raycaster = new THREE.Raycaster();
+
+      // Segment 1: Transmitter -> Hit Point (or Phone if unobstructed)
+      const beam1Geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      const beam1Mat = new THREE.LineBasicMaterial({ color: 0x2563eb });
+      const beam1 = new THREE.Line(beam1Geo, beam1Mat);
+      scene.add(beam1);
+
+      // Segment 2: Hit Point -> Phone (weakened red/orange after penetrating wall!)
+      const beam2Geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      const beam2Mat = new THREE.LineBasicMaterial({ color: 0xf59e0b });
+      const beam2 = new THREE.Line(beam2Geo, beam2Mat);
+      beam2.visible = false;
+      scene.add(beam2);
+
+      // Glowing 3D Impact Marker right on the wall where wave penetrates!
+      const hitRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.68, 0.11, 12, 24),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+      );
+      hitRing.visible = false;
+      scene.add(hitRing);
+
+      const hitLabel = makeLabel('🧱 Xuyên tường: -15 dB', '#b45309', 5.6);
+      hitLabel.visible = false;
+      scene.add(hitLabel);
+
+      // Moving data packets along beam (change color & shrink after hitting wall!)
+      const packets = [];
+      for (let i = 0; i < 7; i++) {
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        scene.add(m);
+        packets.push({ mesh: m, offset: i / 7 });
+      }
+
+      // 5G Beamforming Cone
+      const bfGeo = new THREE.ConeGeometry(2.1, 1, 18, 1, true);
+      bfGeo.translate(0, -0.5, 0);
+      const bfMat = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
+      const bfCone = new THREE.Mesh(bfGeo, bfMat);
+      bfCone.visible = false;
+      scene.add(bfCone);
+
+      // Expanding Wave Rings on Transmitters
+      const waveRings = [];
+      function addRing(origin, hex, maxR, spd) {
+        const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.07, 8, 28), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.7 }));
+        m.rotation.x = Math.PI / 2; m.position.copy(origin); scene.add(m);
+        waveRings.push({ mesh: m, maxR, spd, r: Math.random() * maxR });
+      }
+      addRing(new THREE.Vector3(apPos.x, apPos.y - 0.1, apPos.z), 0x2563eb, 7.2, 0.08);
+      addRing(bts1.antPos, 0x7c3aed, 13, 0.13);
+      addRing(bts2.antPos, 0x7c3aed, 13, 0.13);
+
+      /* ==========================================================
+         ORBIT & PRESET CAMERA CONTROLLER
+      ========================================================== */
+      let camMode = 'overview';
+      let camTarget = new THREE.Vector3(18, 3, -2);
+      let desiredTarget = new THREE.Vector3(18, 3, -2);
+      let sph = { theta: 0.16, phi: 1.08, radius: 74 };
+      let desiredSph = { theta: 0.16, phi: 1.08, radius: 74 };
+      let dragging = false, px = 0, py = 0;
+
+      renderer.domElement.addEventListener('pointerdown', e => {
+        dragging = true; px = e.clientX; py = e.clientY;
+        if (camMode === 'follow') camMode = 'free';
+      });
+      window.addEventListener('pointerup', () => dragging = false);
+      window.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        desiredSph.theta -= (e.clientX - px) * 0.006;
+        desiredSph.phi = Math.max(0.18, Math.min(1.48, desiredSph.phi - (e.clientY - py) * 0.006));
+        px = e.clientX; py = e.clientY;
+      });
+      renderer.domElement.addEventListener('wheel', e => {
+        e.preventDefault();
+        desiredSph.radius = Math.max(12, Math.min(135, desiredSph.radius + e.deltaY * 0.045));
+      }, { passive: false });
+
+      function setCam(mode, focusPt) {
+        camMode = mode;
+        ['camOverview', 'camFollow', 'camTop'].forEach(id => document.getElementById(id).className = 'btn');
+        if (mode === 'overview') {
+          document.getElementById('camOverview').classList.add('on-navy');
+          desiredTarget.set(22, 3, -2);
+          desiredSph = { theta: 0.16, phi: 1.08, radius: 80 };
+        } else if (mode === 'follow') {
+          document.getElementById('camFollow').classList.add('on-navy');
+          if (focusPt) desiredTarget.copy(focusPt);
+          desiredSph = { theta: 0.28, phi: 1.12, radius: 24 };
+        } else if (mode === 'top') {
+          document.getElementById('camTop').classList.add('on-navy');
+          desiredTarget.set(28, 0, -4);
+          desiredSph = { theta: 0, phi: 0.22, radius: 102 };
+        } else if (mode === 'focus') {
+          desiredTarget.copy(focusPt);
+          desiredSph = { theta: 0.32, phi: 1.12, radius: 25 };
+        }
+      }
+
+      document.getElementById('camOverview').addEventListener('click', () => setCam('overview'));
+      document.getElementById('camFollow').addEventListener('click', () => setCam('follow', getPathPos(progress)));
+      document.getElementById('camTop').addEventListener('click', () => setCam('top'));
+
+      let showDomes = true;
+      document.getElementById('btnDomes').addEventListener('click', e => {
+        showDomes = !showDomes;
+        domesGroup.visible = showDomes;
+        e.target.className = 'btn' + (showDomes ? ' on-wifi' : '');
+      });
+
+      /* ==========================================================
+         PHYSICALLY CONSISTENT RF ENGINE (DISTANCE + PENETRATION)
+      ========================================================== */
+      let netMode = 'wifi';     // 'wifi' | '4g' | '5g' | 'auto'
+      let progress = 5;         // 0..100
+      let isWalking = false;
+      let fastMode = false;
+      let roomConcrete = false;
+      let lastNodeKey = 'wifi:wifi';
+      let toastTimer = null;
+
+      function showToast(msg, cls = '') {
+        const el = document.getElementById('eventToast');
+        el.textContent = msg;
+        el.className = 'event-toast show' + (cls ? ' ' + cls : '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+      }
+
+      // Path: 0..12 inside classroom (-22..-12), 12..100 along sidewalk (-12..+88)
+      function getPathPos(p) {
+        if (p <= 12) {
+          const f = p / 12;
+          return new THREE.Vector3(-22 + f * 10, 0.24, -1.0 + f * 2.6);
+        }
+        const f = (p - 12) / 88;
+        return new THREE.Vector3(-12 + f * 100, 0.16, 1.6);
+      }
+
+      // Real 3D Raycast from Transmitter -> Phone to detect exact wall penetration!
+      function checkObstacles(txPos, phonePos) {
+        const dir = phonePos.clone().sub(txPos);
+        const dist = dir.length();
+        raycaster.set(txPos, dir.normalize());
+        raycaster.far = dist - 0.15;
+
+        const hits = raycaster.intersectObjects(obstacleMeshes, false).filter(h => h.object.visible);
+        if (hits.length === 0) return { type: 'none', hitPt: null, name: '' };
+
+        // Prioritize strongest blocker (elevator > concrete > glass)
+        const priority = { elevator: 3, concrete: 2, glass: 1 };
+        let worst = hits[0];
+        hits.forEach(h => {
+          if ((priority[h.object.userData.matType] || 0) > (priority[worst.object.userData.matType] || 0)) {
+            worst = h;
+          }
+        });
+        return { type: worst.object.userData.matType, hitPt: worst.point, name: worst.object.userData.name };
+      }
+
+      // Compute exact RSSI (dBm), Loss (dB), Bars (0..4), Speed & Ping
+      function evaluateLink(tech, sPos, phoneWorld) {
+        let txPos, nodeName, dReal, baseRssi, penLoss = 0;
+
+        if (tech === 'wifi') {
+          txPos = apPos;
+          nodeName = 'Wi-Fi AP';
+          const d3d = Math.hypot(sPos.x - apPos.x, sPos.z - apPos.z);
+          dReal = Math.max(1, d3d * 3.6);
+          baseRssi = -36 - 28 * Math.log10(dReal);
+        } else {
+          const d1 = Math.hypot(sPos.x - 6, sPos.z - (-12));
+          const d2 = Math.hypot(sPos.x - 42, sPos.z - (-12));
+          const use2 = d2 < d1;
+          txPos = use2 ? bts2.antPos : bts1.antPos;
+          nodeName = use2 ? 'Trạm BTS #2' : 'Trạm BTS #1';
+          const d3d = Math.min(d1, d2);
+          // 14 units near BTS ~ 220m, 48 units at far suburb ~ 3800m
+          dReal = d3d <= 12 ? 150 : 150 + (d3d - 12) * 102;
+          // 4G (low-band) has gentler path loss than 5G (high-band 3.5GHz)!
+          baseRssi = tech === '4g'
+            ? -56 - 29 * Math.log10(dReal / 150)
+            : -54 - 41 * Math.log10(dReal / 150);
+        }
+
+        const obs = checkObstacles(txPos, phoneWorld);
+        // Special check: if student is physically inside elevator cabin (X: 47.7..52.3)
+        let obsType = obs.type;
+        let obsName = obs.name;
+        let hitPt = obs.hitPt;
+        if (sPos.x >= 47.6 && sPos.x <= 52.4 && tech !== 'wifi') {
+          obsType = 'elevator';
+          obsName = 'Thang máy thép (Faraday)';
+          if (!hitPt) hitPt = new THREE.Vector3(50, 4.6, 0.2);
+        }
+
+        // Material penetration loss table (realistic telecom dB values)
+        const lossTable = {
+          wifi: { none: 0, glass: 4, concrete: 20, elevator: 40 },
+          '4g': { none: 0, glass: 3, concrete: 16, elevator: 38 },
+          '5g': { none: 0, glass: 5, concrete: 29, elevator: 46 }
+        };
+        penLoss = lossTable[tech][obsType] || 0;
+
+        const rssi = Math.round(baseRssi - penLoss);
+        const cutoff = tech === 'wifi' ? -90 : -114;
+        const connected = rssi >= cutoff;
+
+        let bars = 0, speed = 0, ping = 999;
+        if (connected) {
+          if (tech === 'wifi') {
+            bars = rssi >= -64 ? 4 : (rssi >= -74 ? 3 : (rssi >= -82 ? 2 : 1));
+            speed = bars === 4 ? 250 : (bars === 3 ? 150 : (bars === 2 ? 45 : 8));
+            ping = bars === 4 ? 14 : (bars === 3 ? 22 : (bars === 2 ? 48 : 115));
+          } else if (tech === '4g') {
+            bars = rssi >= -79 ? 4 : (rssi >= -91 ? 3 : (rssi >= -103 ? 2 : 1));
+            speed = bars === 4 ? 72 : (bars === 3 ? 42 : (bars === 2 ? 16 : 3));
+            ping = bars === 4 ? 42 : (bars === 3 ? 58 : (bars === 2 ? 85 : 175));
+          } else { // 5G
+            bars = rssi >= -80 ? 4 : (rssi >= -92 ? 3 : (rssi >= -104 ? 2 : 1));
+            speed = bars === 4 ? 850 : (bars === 3 ? 420 : (bars === 2 ? 95 : 12));
+            ping = bars === 4 ? 5 : (bars === 3 ? 12 : (bars === 2 ? 32 : 95));
+          }
+        }
+
+        return { tech, txPos, nodeName, dReal: Math.round(dReal), rssi, penLoss, obsType, obsName, hitPt, connected, bars, speed, ping };
+      }
+
+      let curLink = null;
+
+      function updateSimulation() {
+        const sPos = getPathPos(progress);
+        student.position.copy(sPos);
+        if (camMode === 'follow') desiredTarget.set(sPos.x + 2, 2.5, sPos.z);
+
+        // Animate steel elevator doors closing when student enters X = 47..53!
+        const inElevZone = sPos.x >= 47.0 && sPos.x <= 53.0;
+        elDoorLeft.position.z = inElevZone ? 0.0 : -1.3;
+        elDoorRight.position.z = inElevZone ? 0.0 : -1.3;
+        elDoorLeft.scale.z = inElevZone ? 1.0 : 0.35;
+        elDoorRight.scale.z = inElevZone ? 1.0 : 0.35;
+
+        const phoneWorld = new THREE.Vector3(sPos.x + 0.84, sPos.y + 1.82, sPos.z + 0.34);
+
+        let res;
+        if (netMode === 'auto') {
+          // Real smartphone priority: Wi-Fi (if >= 2 bars) -> 5G (if >= 2 bars) -> 4G Fallback!
+          const wRes = evaluateLink('wifi', sPos, phoneWorld);
+          const g5Res = evaluateLink('5g', sPos, phoneWorld);
+          const g4Res = evaluateLink('4g', sPos, phoneWorld);
+          if (wRes.connected && wRes.bars >= 2) res = wRes;
+          else if (g5Res.connected && g5Res.bars >= 2) res = g5Res;
+          else res = g4Res;
+        } else {
+          res = evaluateLink(netMode, sPos, phoneWorld);
+        }
+
+        curLink = { ...res, phoneWorld };
+
+        // Detect Handover / Fallback / Lost Signal Events
+        const key = `${res.connected ? res.tech : 'none'}:${res.nodeName}`;
+        if (key !== lastNodeKey) {
+          if (!res.connected) {
+            showToast(`❌ Mất sóng ${res.tech.toUpperCase()}! (${res.rssi} dBm)`, 'warn');
+          } else if (lastNodeKey.startsWith('5g:') && key.startsWith('4g:')) {
+            showToast('🔄 Sóng 5G yếu (Cản tường / Xa) ➜ Máy tự hạ xuống 4G!', 'amber');
+          } else if (lastNodeKey.startsWith('wifi:') && !key.startsWith('wifi:')) {
+            showToast(`🔄 Hết Wi-Fi ➜ Tự chuyển sang ${res.tech.toUpperCase()}!`);
+          } else if (lastNodeKey.includes('BTS #1') && key.includes('BTS #2')) {
+            showToast('✨ HANDOVER: Tự đổi sang Trạm BTS #2 mượt mà!');
+          } else if (lastNodeKey.includes('BTS #2') && key.includes('BTS #1')) {
+            showToast('✨ HANDOVER: Tự đổi sang Trạm BTS #1 mượt mà!');
+          }
+          lastNodeKey = key;
+        }
+
+        // Update 3D Visuals (Beams, Wall Hit Ring, Packets, Head Alert)
+        const baseColor = res.tech === 'wifi' ? 0x2563eb : (res.tech === '4g' ? 0xf59e0b : 0x8b5cf6);
+        const weakColor = res.bars <= 1 ? 0xdc2626 : 0xf59e0b;
+
+        if (!res.connected) {
+          beam1.visible = false; beam2.visible = false;
+          hitRing.visible = false; hitLabel.visible = false;
+          bfCone.visible = false;
+          packets.forEach(p => p.mesh.visible = false);
+          phoneMesh.material.color.setHex(0xdc2626);
+
+          headAlert.visible = true;
+          const reason = res.obsType === 'elevator' ? '❌ MẤT SÓNG (Lồng thép!)' : (res.obsType === 'concrete' ? '❌ BỊ TƯỜNG CHẮN!' : '❌ QUÁ XA — MẤT SÓNG!');
+          updateLabel(headAlert, reason, '#dc2626');
+        } else {
+          phoneMesh.material.color.setHex(res.bars <= 1 ? 0xdc2626 : baseColor);
+          beam1.visible = true;
+          beam1Mat.color.setHex(baseColor);
+          packets.forEach(p => p.mesh.visible = true);
+          bfCone.visible = (res.tech === '5g' && res.bars >= 2);
+
+          if (res.penLoss >= 10 && res.hitPt) {
+            beam2.visible = true;
+            beam2Mat.color.setHex(weakColor);
+            hitRing.visible = true;
+            hitRing.position.copy(res.hitPt);
+            hitRing.material.color.setHex(weakColor);
+            hitRing.lookAt(res.txPos);
+
+            hitLabel.visible = true;
+            hitLabel.position.set(res.hitPt.x, res.hitPt.y + 1.5, res.hitPt.z + 0.5);
+            const ico = res.obsType === 'elevator' ? '🛗' : '🧱';
+            updateLabel(hitLabel, `${ico} Suy hao: -${res.penLoss} dB`, res.bars <= 1 ? '#dc2626' : '#b45309');
+          } else {
+            beam2.visible = false;
+            hitRing.visible = false;
+            hitLabel.visible = false;
+          }
+
+          if (res.bars === 1) {
+            headAlert.visible = true;
+            updateLabel(headAlert, `⚠️ SÓNG RẤT YẾU (${res.rssi} dBm)`, '#dc2626');
+          } else if (res.bars === 2) {
+            headAlert.visible = true;
+            updateLabel(headAlert, `⚠️ Sóng yếu (${res.rssi} dBm)`, '#d97706');
+          } else {
+            headAlert.visible = false;
+          }
+        }
+
+        // Update Smartphone HUD
+        const phNet = document.getElementById('phNet');
+        const phVid = document.getElementById('phVid');
+        const phEmoji = document.getElementById('phEmoji');
+        const phVidTxt = document.getElementById('phVidTxt');
+        const phDbm = document.getElementById('phDbm');
+        const rssiFill = document.getElementById('rssiFill');
+        const lossBadge = document.getElementById('lossBadge');
+        const statusLine = document.getElementById('statusLine');
+
+        document.getElementById('phStation').textContent = res.connected ? res.nodeName : 'Không có';
+        document.getElementById('phDist').textContent = res.dReal < 1000 ? `${res.dReal} m` : `${(res.dReal / 1000).toFixed(2)} km`;
+        document.getElementById('phSpeed').textContent = res.connected ? `${res.speed} Mbps` : '0 Mbps';
+        document.getElementById('phPing').textContent = res.connected ? `${res.ping} ms` : '∞';
+        phDbm.textContent = `${res.rssi} dBm`;
+
+        // Map RSSI (-120..-45) to 0..100% bar
+        const rssiPct = Math.max(4, Math.min(100, ((res.rssi + 120) / 75) * 100));
+        rssiFill.style.width = rssiPct + '%';
+        rssiFill.style.background = res.bars >= 3 ? 'var(--green)' : (res.bars === 2 ? 'var(--g4)' : 'var(--red)');
+
+        const bEls = document.getElementById('phBars').children;
+        for (let i = 0; i < 4; i++) {
+          bEls[i].className = 'bar';
+          if (i < res.bars) {
+            bEls[i].classList.add('on');
+            if (res.bars === 2) bEls[i].classList.add('mid');
+            if (res.bars === 1) bEls[i].classList.add('low');
+          }
+        }
+
+        // Loss cause badge
+        if (res.obsType === 'elevator') {
+          lossBadge.className = 'loss-badge bad';
+          lossBadge.textContent = `🛗 Lồng thép chắn sóng (-${res.penLoss} dB)`;
+        } else if (res.obsType === 'concrete') {
+          lossBadge.className = res.bars <= 1 ? 'loss-badge bad' : 'loss-badge warn';
+          lossBadge.textContent = `🧱 Xuyên tường bê tông (-${res.penLoss} dB)`;
+        } else if (res.dReal > 1800 || (res.tech === 'wifi' && res.dReal > 26)) {
+          lossBadge.className = res.bars <= 1 ? 'loss-badge bad' : 'loss-badge warn';
+          lossBadge.textContent = `📏 Suy hao do khoảng cách xa!`;
+        } else {
+          lossBadge.className = 'loss-badge';
+          lossBadge.textContent = res.penLoss > 0 ? `🪟 Xuyên kính nhẹ (-${res.penLoss} dB)` : '✅ Đường truyền thoáng (LOS)';
+        }
+
+        // Video screen & bottom explanation
+        const tLabel = res.tech === 'wifi' ? '📶 Wi-Fi' : (res.tech === '4g' ? '📡 4G' : '⚡ 5G');
+        if (!res.connected) {
+          phNet.textContent = '❌ Mất sóng';
+          phVid.className = 'phone-vid lost';
+          phEmoji.textContent = '😵📡❌';
+          phVidTxt.textContent = 'Đứng hình / Mất mạng!';
+          if (res.obsType === 'elevator') {
+            statusLine.innerHTML = `🛗 <span style="color:var(--red);">TRONG THANG MÁY (LỒNG FARADAY):</span> Vỏ thép chắn tới <strong>-${res.penLoss} dB</strong> làm sóng ${res.tech.toUpperCase()} rớt sạch!`;
+          } else if (res.tech === 'wifi') {
+            statusLine.innerHTML = `❌ <span style="color:var(--red);">NGOÀI VÙNG WI-FI (${res.dReal}m):</span> Công suất Wi-Fi nhỏ chỉ phủ trong nhà. Hãy đổi sang <strong>📡 4G</strong> hoặc <strong>⚡ 5G</strong>!`;
+          } else {
+            statusLine.innerHTML = `🛣️ <span style="color:var(--red);">QUÁ XA TRẠM PHÁT (${(res.dReal/1000).toFixed(1)} km):</span> Sóng <strong>5G</strong> tần số cao suy hao nhanh hơn nên mất trước. Hãy thử bấm <strong>📡 4G</strong> xem!`;
+          }
+        } else if (res.bars === 1) {
+          phNet.textContent = tLabel;
+          phVid.className = 'phone-vid weak';
+          phEmoji.textContent = '🌀😟';
+          phVidTxt.textContent = 'Video mờ & giật lag!';
+          statusLine.innerHTML = res.obsType === 'concrete'
+            ? `🧱 <span style="color:var(--red);">SÓNG ${res.tech.toUpperCase()} BỊ TƯỜNG BÊ TÔNG CẢN MẠNH (-${res.penLoss} dB):</span> Còn 1 vạch đỏ (${res.rssi} dBm)! Thử bấm so sánh giữa <strong>4G</strong> và <strong>5G</strong> ngay tại đây!`
+            : `⚠️ <span style="color:var(--red);">SÓNG RẤT YẾU (${res.rssi} dBm):</span> Tín hiệu suy hao nặng (${res.obsName || 'xa trạm'}), tốc độ tụt chỉ còn ${res.speed} Mbps!`;
+        } else if (res.bars === 2) {
+          phNet.textContent = tLabel;
+          phVid.className = 'phone-vid weak';
+          phEmoji.textContent = '🎥😐';
+          phVidTxt.textContent = 'Video giảm nét (480p)';
+          statusLine.innerHTML = res.obsType === 'concrete'
+            ? `🧱 <strong>Xuyên tường bê tông (-${res.penLoss} dB):</strong> Sóng <strong>${res.tech.toUpperCase()}</strong> vẫn đâm xuyên được (${res.rssi} dBm, ${res.speed} Mbps). Thử đổi sang <strong>⚡ 5G</strong> để thấy sự khác biệt!`
+            : `🛣️ <strong>Đi xa trạm phát (${(res.dReal/1000).toFixed(1)} km):</strong> Sóng ${res.tech.toUpperCase()} yếu dần còn 2 vạch (${res.rssi} dBm) do suy hao khoảng cách.`;
+        } else {
+          phNet.textContent = tLabel;
+          phVid.className = 'phone-vid';
+          phEmoji.textContent = res.tech === '5g' ? '🎥⚡😁' : '🎥😄';
+          phVidTxt.textContent = res.tech === '5g' ? '4K siêu mượt (5 ms)' : 'Video HD mượt mà';
+          statusLine.innerHTML = `${tLabel} <strong>Tín hiệu mạnh (${res.rssi} dBm &bull; ${res.speed} Mbps):</strong> Đường truyền thông thoáng, không bị vật cản dày chắn!`;
+        }
+      }
+
+      /* ==========================================================
+         UI EVENT LISTENERS
+      ========================================================== */
+      function setNetMode(m) {
+        netMode = m;
+        ['btnWifi', 'btn4g', 'btn5g', 'btnAuto'].forEach(id => document.getElementById(id).className = 'btn');
+        if (m === 'wifi') document.getElementById('btnWifi').classList.add('on-wifi');
+        if (m === '4g')   document.getElementById('btn4g').classList.add('on-4g');
+        if (m === '5g')   document.getElementById('btn5g').classList.add('on-5g');
+        if (m === 'auto') document.getElementById('btnAuto').classList.add('on-auto');
+        updateDomeScales(m === '4g' ? '4g' : '5g');
+        updateSimulation();
+      }
+
+      document.getElementById('btnWifi').addEventListener('click', () => setNetMode('wifi'));
+      document.getElementById('btn4g').addEventListener('click', () => setNetMode('4g'));
+      document.getElementById('btn5g').addEventListener('click', () => setNetMode('5g'));
+      document.getElementById('btnAuto').addEventListener('click', () => setNetMode('auto'));
+
+      // Jump straight to key weak-signal scenarios!
+      function jumpToScenario(p, btnId, suggestMode) {
+        isWalking = false;
+        document.getElementById('btnWalk').textContent = '▶ Đi bộ xuyên suốt bản đồ';
+        progress = p;
+        document.getElementById('posSlider').value = p;
+        ['scRoom', 'scWall', 'scElev', 'scFar'].forEach(id => document.getElementById(id).className = 'btn');
+        document.getElementById(btnId).classList.add('on-navy');
+        if (suggestMode) setNetMode(suggestMode);
+        else updateSimulation();
+        const pt = getPathPos(p);
+        setCam('focus', new THREE.Vector3(pt.x, 3.0, pt.z - 2));
+      }
+
+      document.getElementById('scRoom').addEventListener('click', () => jumpToScenario(5, 'scRoom', 'wifi'));
+      document.getElementById('scWall').addEventListener('click', () => jumpToScenario(40.5, 'scWall', netMode === 'wifi' ? '5g' : null));
+      document.getElementById('scElev').addEventListener('click', () => jumpToScenario(66.5, 'scElev', netMode === 'wifi' ? '4g' : null));
+      document.getElementById('scFar').addEventListener('click', () => jumpToScenario(96, 'scFar', netMode === 'wifi' ? '5g' : null));
+
+      // Toggle classroom walls between Glass & Thick Concrete!
+      document.getElementById('btnRoomConcrete').addEventListener('click', e => {
+        roomConcrete = !roomConcrete;
+        e.target.className = 'btn' + (roomConcrete ? ' on-red' : '');
+        e.target.textContent = roomConcrete ? '🪟 Mở vách kính lớp' : '🧱 Đóng tường lớp';
+        rightWall.material = roomConcrete ? concreteDarkMat : glassMat;
+        rightWall.userData.matType = roomConcrete ? 'concrete' : 'glass';
+        backWall.userData.matType = roomConcrete ? 'concrete' : 'glass';
+        roomRoof.userData.matType = roomConcrete ? 'concrete' : 'glass';
+        roomDoorShield.visible = roomConcrete;
+        showToast(roomConcrete ? '🧱 Đã đóng kín lớp học bằng tường bê tông dày!' : '🪟 Đã mở lại vách kính thông thoáng!', roomConcrete ? 'amber' : '');
+        updateSimulation();
+      });
+
+      const posSlider = document.getElementById('posSlider');
+      const btnWalk = document.getElementById('btnWalk');
+
+      posSlider.addEventListener('input', () => {
+        isWalking = false;
+        btnWalk.textContent = '▶ Đi bộ xuyên suốt bản đồ';
+        progress = Number(posSlider.value);
+        updateSimulation();
+      });
+
+      btnWalk.addEventListener('click', () => {
+        if (progress >= 99) progress = 4;
+        isWalking = !isWalking;
+        btnWalk.textContent = isWalking ? '⏸ Dừng lại' : '▶ Tiếp tục đi';
+        if (isWalking) setCam('follow', getPathPos(progress));
+      });
+
+      document.getElementById('btnFast').addEventListener('click', e => {
+        fastMode = !fastMode;
+        e.target.textContent = fastMode ? '🛵 Nhanh' : '🚶 Chậm';
+        e.target.className = 'btn' + (fastMode ? ' on-navy' : '');
+      });
+
+      document.getElementById('btnReset').addEventListener('click', () => {
+        jumpToScenario(5, 'scRoom', 'wifi');
+        setCam('overview');
+      });
+
+      const modal = document.getElementById('compareModal');
+      document.getElementById('btnCompare').addEventListener('click', () => modal.classList.add('open'));
+      document.getElementById('btnCloseModal').addEventListener('click', () => modal.classList.remove('open'));
+      modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+
+      /* ==========================================================
+         MAIN 3D RENDER LOOP
+      ========================================================== */
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = clock.getDelta();
+        const t = clock.elapsedTime;
+
+        if (isWalking) {
+          progress += (fastMode ? 12 : 5.2) * dt;
+          if (progress >= 100) {
+            progress = 100; isWalking = false;
+            btnWalk.textContent = '▶ Đi lại từ đầu';
+          }
+          posSlider.value = progress;
+          updateSimulation();
+        }
+
+        // Leg animation
+        if (isWalking) {
+          const sw = Math.sin(t * (fastMode ? 15 : 8.5)) * 0.48;
+          leftLeg.rotation.z = sw; rightLeg.rotation.z = -sw;
+        } else {
+          leftLeg.rotation.z *= 0.85; rightLeg.rotation.z *= 0.85;
+        }
+
+        // Render 2-Segment Signal Beam + Weakening Packets
+        if (curLink && curLink.connected) {
+          const p0 = curLink.txPos;
+          const p1 = curLink.phoneWorld;
+          const hasWall = curLink.penLoss >= 10 && curLink.hitPt;
+          const mid = hasWall ? curLink.hitPt : p1;
+
+          const a1 = beam1.geometry.attributes.position.array;
+          a1[0] = p0.x; a1[1] = p0.y; a1[2] = p0.z;
+          a1[3] = mid.x; a1[4] = mid.y; a1[5] = mid.z;
+          beam1.geometry.attributes.position.needsUpdate = true;
+
+          if (hasWall) {
+            const a2 = beam2.geometry.attributes.position.array;
+            a2[0] = mid.x; a2[1] = mid.y; a2[2] = mid.z;
+            a2[3] = p1.x; a2[4] = p1.y; a2[5] = p1.z;
+            beam2.geometry.attributes.position.needsUpdate = true;
+            // Flicker beam2 when 1 bar weak!
+            beam2.visible = curLink.bars > 1 || Math.sin(t * 18) > -0.2;
+            const ringPulse = 1 + Math.sin(t * 7) * 0.16;
+            hitRing.scale.set(ringPulse, ringPulse, 1);
+          }
+
+          // Packets slow down & shrink visibly when signal is weak!
+          const speedFactor = curLink.bars === 4 ? 1.35 : (curLink.bars === 3 ? 0.95 : (curLink.bars === 2 ? 0.52 : 0.25));
+          const hitFrac = hasWall ? p0.distanceTo(mid) / Math.max(0.1, p0.distanceTo(p1)) : 2;
+          const strongHex = curLink.tech === 'wifi' ? 0x2563eb : (curLink.tech === '4g' ? 0xf59e0b : 0x8b5cf6);
+          const weakHex = curLink.bars <= 1 ? 0xdc2626 : 0xf59e0b;
+
+          packets.forEach(p => {
+            const f = (t * speedFactor + p.offset) % 1;
+            p.mesh.position.lerpVectors(p0, p1, f);
+            const pastWall = f > hitFrac;
+            p.mesh.material.color.setHex(pastWall ? weakHex : strongHex);
+            const sc = pastWall ? (curLink.bars <= 1 ? 0.52 : 0.72) : 1.0;
+            p.mesh.scale.setScalar(sc);
+          });
+
+          if (bfCone.visible) {
+            const dir = p1.clone().sub(p0);
+            bfCone.position.copy(p0);
+            bfCone.scale.set(1, dir.length(), 1);
+            bfCone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize());
+          }
+        }
+
+        // Expanding rings & beacons
+        waveRings.forEach(w => {
+          w.r += w.spd;
+          if (w.r > w.maxR) w.r = 0.6;
+          w.mesh.scale.set(w.r, w.r, 1);
+          w.mesh.material.opacity = Math.max(0, 0.68 * (1 - w.r / w.maxR));
+        });
+        const blink = Math.sin(t * 5) > 0;
+        beacons.forEach(b => b.material.color.setHex(blink ? 0xff2222 : 0x550000));
+        elevLed.material.color.setHex(Math.sin(t * 8) > 0 ? 0xff2222 : 0x7f1d1d);
+        apLed.material.color.setHex(Math.sin(t * 7) > 0 ? 0x3b82f6 : 0x93c5fd);
+
+        cars.forEach(c => {
+          c.mesh.position.x += c.dir * c.spd;
+          if (c.dir > 0 && c.mesh.position.x > 104) c.mesh.position.x = -34;
+          if (c.dir < 0 && c.mesh.position.x < -34) c.mesh.position.x = 104;
+        });
+
+        // Smooth camera
+        camTarget.lerp(desiredTarget, 0.08);
+        sph.theta += (desiredSph.theta - sph.theta) * 0.1;
+        sph.phi += (desiredSph.phi - sph.phi) * 0.1;
+        sph.radius += (desiredSph.radius - sph.radius) * 0.1;
+        camera.position.set(
+          camTarget.x + sph.radius * Math.sin(sph.phi) * Math.sin(sph.theta),
+          camTarget.y + sph.radius * Math.cos(sph.phi),
+          camTarget.z + sph.radius * Math.sin(sph.phi) * Math.cos(sph.theta)
+        );
+        camera.lookAt(camTarget);
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      setCam('overview');
+      setNetMode('wifi');
+      animate();
+
+      const ov = document.getElementById('loading-overlay');
+      ov.style.opacity = '0';
+      setTimeout(() => ov.style.display = 'none', 380);
+    }
+  </script>
+</body>
+</html>
