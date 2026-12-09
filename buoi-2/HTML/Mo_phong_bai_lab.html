@@ -1,0 +1,2363 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô phỏng Lab 2 Laptop + Hotspot (Đồ họa Studio 3D Chân thực)</title>
+  <style>
+    :root {
+      --navy: #0f172a;
+      --navy-deep: #002060;
+      --blue: #2563eb;
+      --sky: #0ea5e9;
+      --orange: #f25c05;
+      --green: #16a34a;
+      --red: #dc2626;
+      --amber: #d97706;
+      --bg: #e8eef6;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --muted: #475569;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--navy);
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* ===== TOP BAR ===== */
+    .topbar {
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.96);
+      border-bottom: 1.5px solid #cbd5e1;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      z-index: 40;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.08);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 900;
+      font-size: 14.5px;
+      color: var(--navy-deep);
+    }
+    .brand-ic {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #002060, #0ea5e9);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+      box-shadow: 0 3px 8px rgba(14, 165, 233, 0.35);
+    }
+
+    .step-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+    .sp-btn {
+      border: 2px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12.2px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .sp-btn:hover { border-color: #93c5fd; background: #eff6ff; color: var(--navy); }
+    .sp-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.32); }
+    .sp-btn.done { border-color: #86efac; background: #f0fdf4; color: #15803d; }
+    .sp-btn.done.active { background: var(--green); border-color: var(--green); color: #fff; }
+
+    .top-actions { display: flex; gap: 6px; align-items: center; }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: inherit;
+      transition: transform 0.12s, background 0.15s, box-shadow 0.15s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-lg { padding: 11px 16px; font-size: 14.5px; width: 100%; border-radius: 12px; }
+
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+    .btn-orange { background: var(--orange); color: #fff; }
+    .btn-orange:hover:not(:disabled) { background: #d94e02; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover:not(:disabled) { background: #15803d; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-red:hover:not(:disabled) { background: #b91c1c; }
+    .btn-soft { background: #f1f5f9; color: var(--navy); border: 1.5px solid #cbd5e1; }
+    .btn-soft:hover:not(:disabled) { background: #e2e8f0; }
+
+    /* ===== MAIN 2-PANE WORKSPACE ===== */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* LEFT: PHOTOREALISTIC STUDIO 3D DESK */
+    .stage-col {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-width: 320px;
+      background: radial-gradient(circle at 50% 35%, #f1f5f9 0%, #cbd5e1 100%);
+      overflow: hidden;
+    }
+
+    #canvas-wrap {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      min-height: 360px;
+      cursor: grab;
+      touch-action: none;
+      overflow: hidden;
+    }
+    #canvas-wrap:active { cursor: grabbing; }
+    #canvas-wrap.pointer-hover { cursor: pointer; }
+    #canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+
+    .stage-hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 15;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .cam-group {
+      pointer-events: auto;
+      display: inline-flex;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(8px);
+      padding: 4px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
+    }
+    .cam-btn {
+      border: none;
+      background: transparent;
+      color: #e2e8f0;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+    .cam-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .cam-btn.active { background: #ffffff; color: var(--navy-deep); }
+
+    .studio-badge {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(8px);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+
+    /* 3D FLOATING LABELS (GLASSMORPHISM) */
+    #labels-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 12;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      color: #0f172a;
+      border: 2px solid #94a3b8;
+      border-radius: 12px;
+      padding: 5px 11px;
+      font-size: 12.2px;
+      font-weight: 900;
+      white-space: nowrap;
+      text-align: center;
+      line-height: 1.24;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+    }
+    .label-3d .sub {
+      display: block;
+      font-size: 10.8px;
+      font-weight: 800;
+      color: #2563eb;
+      margin-top: 1px;
+    }
+    .label-3d.ok { border-color: #22c55e; }
+    .label-3d.ok .sub { color: #15803d; }
+    .label-3d.warn { border-color: #ef4444; }
+    .label-3d.warn .sub { color: #dc2626; }
+    .label-3d.glow {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.36), 0 10px 24px rgba(15, 23, 42, 0.24);
+    }
+
+    .pkt-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(15, 23, 42, 0.94);
+      color: #ffffff;
+      border: 2px solid #38bdf8;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11.8px;
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+    }
+
+    .stage-banner {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      z-index: 18;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(8px);
+      color: #ffffff;
+      border: 2px solid #38bdf8;
+      border-radius: 14px;
+      padding: 9px 16px;
+      font-size: 13.4px;
+      font-weight: 800;
+      max-width: 90%;
+      text-align: center;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.32);
+      display: none;
+    }
+    .stage-banner.show { display: block; }
+    .stage-banner.ok { background: rgba(20, 83, 45, 0.94); border-color: #4ade80; }
+    .stage-banner.warn { background: rgba(127, 29, 29, 0.94); border-color: #f87171; }
+
+    /* RIGHT: ONE CLEAN GUIDED ACTION CARD */
+    .guide-col {
+      width: 405px;
+      min-width: 335px;
+      max-width: 455px;
+      flex-shrink: 0;
+      background: #ffffff;
+      border-left: 2px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 20;
+    }
+
+    .guide-head {
+      background: linear-gradient(135deg, #002060, #2563eb);
+      color: #fff;
+      padding: 13px 16px;
+      flex-shrink: 0;
+    }
+    .guide-step-tag {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.22);
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      margin-bottom: 5px;
+    }
+    .guide-head h1 { font-size: 16.5px; font-weight: 900; line-height: 1.3; }
+    .guide-head p { font-size: 12.8px; opacity: 0.94; margin-top: 4px; line-height: 1.4; font-weight: 600; }
+
+    .guide-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .act-card {
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .act-card.done { border-color: #86efac; background: #f0fdf4; }
+    .act-card.warn { border-color: #fca5a5; background: #fef2f2; }
+    .act-card.focus { border-color: #f59e0b; background: #fffbeb; }
+
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .big-title { font-size: 13.8px; font-weight: 900; color: #0f172a; }
+    .sub-txt { font-size: 12px; font-weight: 700; color: #475569; line-height: 1.35; }
+
+    .big-switch {
+      width: 60px;
+      height: 32px;
+      border-radius: 999px;
+      border: none;
+      background: #94a3b8;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .big-switch::after {
+      content: '';
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+      transition: transform 0.2s;
+    }
+    .big-switch.on { background: var(--green); }
+    .big-switch.on::after { transform: translateX(28px); }
+    .big-switch.red-on { background: var(--red); }
+    .big-switch.red-on::after { transform: translateX(28px); }
+
+    .mini-cmd {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border: 2px solid #334155;
+    }
+    .mini-cmd .hl-ok { background: #14532d; color: #86efac; padding: 1px 5px; border-radius: 5px; font-weight: 900; }
+    .mini-cmd .hl-err { background: #7f1d1d; color: #fca5a5; padding: 1px 5px; border-radius: 5px; font-weight: 900; }
+    .mini-cmd .hl-warn { background: #78350f; color: #fde68a; padding: 1px 5px; border-radius: 5px; font-weight: 900; }
+
+    .takeaway {
+      border-radius: 14px;
+      padding: 11px 13px;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.45;
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+    }
+    .takeaway.ok { background: #dcfce7; border: 2px solid #4ade80; color: #14532d; }
+    .takeaway.warn { background: #fee2e2; border: 2px solid #f87171; color: #7f1d1d; }
+    .takeaway.info { background: #dbeafe; border: 2px solid #60a5fa; color: #1e3a8a; }
+    .takeaway .ic { font-size: 19px; line-height: 1.1; flex-shrink: 0; }
+
+    .chat-row { display: flex; gap: 6px; }
+    .chat-input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px;
+      border: 2px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+    }
+    .chat-input:focus { outline: none; border-color: var(--blue); }
+
+    .guide-foot {
+      padding: 12px 16px;
+      background: #f8fafc;
+      border-top: 2px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* MODAL */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-card {
+      background: #ffffff;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 660px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 56px rgba(15, 23, 42, 0.35);
+    }
+    .modal-head {
+      background: linear-gradient(135deg, #14532d, #0d9488);
+      color: #fff;
+      padding: 15px 18px;
+    }
+    .modal-head h2 { font-size: 17.5px; font-weight: 900; }
+    .modal-head p { font-size: 13px; opacity: 0.92; margin-top: 3px; }
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-foot {
+      padding: 12px 18px;
+      background: #f8fafc;
+      border-top: 1.5px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .cheat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .cheat-box { border-radius: 12px; padding: 11px 12px; border: 2px solid #cbd5e1; background: #f8fafc; }
+    .cheat-box b { display: block; font-size: 13.5px; margin-bottom: 4px; }
+    .cheat-box span { font-size: 12.5px; font-weight: 700; color: #334155; line-height: 1.4; display: block; }
+
+    .q-box {
+      border: 2px solid #bfdbfe;
+      background: #eff6ff;
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .q-title { font-size: 14.5px; font-weight: 900; color: var(--navy-deep); }
+    .q-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .q-opt {
+      border: 2px solid #cbd5e1;
+      background: #fff;
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--navy);
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+    }
+    .q-opt:hover:not(:disabled) { border-color: var(--blue); background: #eff6ff; }
+    .q-opt.ok { background: #dcfce7; border-color: var(--green); color: #14532d; }
+    .q-opt.bad { background: #fee2e2; border-color: var(--red); color: #7f1d1d; }
+
+    @media (max-width: 900px) {
+      .workspace { flex-direction: column; overflow-y: auto; }
+      .stage-col { min-height: 360px; }
+      .guide-col { width: 100%; max-width: none; border-left: none; border-top: 2px solid #cbd5e1; }
+      .cheat-grid, .q-opts { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-ic">📡</div>
+      <span>Lab 2 Laptop + Hotspot (Studio 3D)</span>
+    </div>
+
+    <nav class="step-pills">
+      <button class="sp-btn active" data-step="1">1. Phát Wi-Fi</button>
+      <button class="sp-btn" data-step="2">2. Nối Wi-Fi &amp; IP</button>
+      <button class="sp-btn" data-step="3">3. Ping lỗi</button>
+      <button class="sp-btn" data-step="4">4. Tắt Tường lửa</button>
+      <button class="sp-btn" data-step="5">5. Chat 2 máy</button>
+      <button class="sp-btn" data-step="6">6. Sai Cổng</button>
+    </nav>
+
+    <div class="top-actions">
+      <button class="btn btn-soft btn-sm" id="btn-speed">🐢 Tốc độ: Vừa</button>
+      <button class="btn btn-soft btn-sm" id="btn-cheat">📋 Bảng nhớ nhanh</button>
+      <button class="btn btn-soft btn-sm" id="btn-reset">↺ Làm lại</button>
+    </div>
+  </header>
+
+  <!-- 2-PANE WORKSPACE -->
+  <div class="workspace">
+
+    <!-- LEFT: PHOTOREALISTIC 3D LAB DESK -->
+    <main class="stage-col">
+      <div class="stage-hud">
+        <div class="cam-group">
+          <button class="cam-btn active" data-cam="overview">🌍 Toàn bàn</button>
+          <button class="cam-btn" data-cam="phone">📱 Cận Điện thoại</button>
+          <button class="cam-btn" data-cam="lapA">🖥️ Cận Máy A</button>
+          <button class="cam-btn" data-cam="lapB">💻 Cận Máy B</button>
+        </div>
+        <div class="studio-badge" id="engine-badge">✨ Đang tạo ánh sáng Studio PBR...</div>
+      </div>
+
+      <div id="canvas-wrap">
+        <div id="labels-layer"></div>
+        <div class="stage-banner" id="stage-banner"></div>
+      </div>
+    </main>
+
+    <!-- RIGHT: SIMPLE GUIDED CARD -->
+    <aside class="guide-col">
+      <div class="guide-head">
+        <span class="guide-step-tag" id="g-tag">BƯỚC 1 / 6</span>
+        <h1 id="g-title">1. Bật phát Wi-Fi trên điện thoại</h1>
+        <p id="g-sub">Dùng 1 điện thoại làm trạm phát Wi-Fi riêng cho 2 Laptop.</p>
+      </div>
+
+      <div class="guide-body" id="g-body"></div>
+      <div class="guide-foot" id="g-foot"></div>
+    </aside>
+
+  </div>
+
+  <!-- MODAL -->
+  <div class="modal-bg" id="modal-bg">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>📋 Tờ Nhớ Nhanh Trước Khi Làm Trên Laptop Thật</h2>
+        <p>Gặp lỗi nào trên phòng máy, nhìn đúng 4 ô dưới đây là biết cách sửa ngay</p>
+      </div>
+      <div class="modal-body" id="m-body"></div>
+      <div class="modal-foot" id="m-foot"></div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. SIMPLE SIMULATION STATE
+    ========================================================================= */
+    const S = {
+      step: 1,
+      done: new Set(),
+      busy: false,
+      slow: false,
+
+      hotspotOn: false,
+      aWifi: false,
+      bWifi: 'school',
+      ipChecked: false,
+
+      triedTimeout: false,
+      triedUnreach: false,
+
+      fwA: true,
+      fwB: true,
+      pingOk: false,
+
+      srvOn: false,
+      cliConn: false,
+      triedLoopbackErr: false,
+      waitSrvReply: false,
+      chatLog: [],
+      chatDone: false,
+
+      triedWrongPort: false,
+      fixedPort: false
+    };
+
+    /* =========================================================================
+       2. STUDIO PBR RENDERING ENGINE (SINGLE-FILE HDRI + BEVELED MODELS + AO)
+    ========================================================================= */
+    const camCtrl = {
+      yaw: 0, pitch: 0.42, dist: 21.5,
+      target: { x: 0, y: 1.0, z: 0.2 },
+      tYaw: 0, tPitch: 0.42, tDist: 21.5,
+      tTarget: { x: 0, y: 1.0, z: 0.2 },
+      dragging: false, lastX: 0, lastY: 0
+    };
+
+    const canvasWrap = document.getElementById('canvas-wrap');
+    const labelsLayer = document.getElementById('labels-layer');
+    const bannerEl = document.getElementById('stage-banner');
+
+    let scene, camera, renderer, raycaster, worldGroup;
+    let props = {};
+    let interactables = [];
+    let activePackets = [];
+    let animatedRings = [];
+    let animatedLEDs = [];
+    let hovered = null;
+    let lastTime = performance.now();
+
+    const TEX = {};
+
+    /* --- A. PROCEDURAL STUDIO ENVIRONMENT MAP (PMREM) FOR REAL METAL/GLASS REFLECTIONS --- */
+    function buildStudioEnvMap(renderer) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0xdce6f2);
+
+      // Overhead softbox diffuser (gives crisp white glossy streaks on laptop lids & phone glass)
+      const topSoftbox = new THREE.Mesh(
+        new THREE.PlaneGeometry(36, 22),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+      );
+      topSoftbox.position.set(0, 18, 0);
+      topSoftbox.rotation.x = Math.PI / 2;
+      envScene.add(topSoftbox);
+
+      // Warm window key panel (left-front)
+      const keyPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 12),
+        new THREE.MeshBasicMaterial({ color: 0xfff7ed, side: THREE.DoubleSide })
+      );
+      keyPanel.position.set(-18, 8, 12);
+      keyPanel.lookAt(0, 0, 0);
+      envScene.add(keyPanel);
+
+      // Cool sky rim panel (right-back)
+      const rimPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(20, 12),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide })
+      );
+      rimPanel.position.set(18, 7, -14);
+      rimPanel.lookAt(0, 0, 0);
+      envScene.add(rimPanel);
+
+      // Subtle dark studio horizon band so metallic edges show high-contrast reflections
+      const darkBand = new THREE.Mesh(
+        new THREE.CylinderGeometry(34, 34, 6, 32, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x334155, side: THREE.BackSide })
+      );
+      darkBand.position.y = 0;
+      envScene.add(darkBand);
+
+      // Warm wooden floor bounce underneath
+      const bounce = new THREE.Mesh(
+        new THREE.PlaneGeometry(60, 60),
+        new THREE.MeshBasicMaterial({ color: 0xd6bfa3, side: THREE.DoubleSide })
+      );
+      bounce.position.y = -6;
+      bounce.rotation.x = -Math.PI / 2;
+      envScene.add(bounce);
+
+      const rt = pmrem.fromScene(envScene, 0.035);
+      pmrem.dispose();
+      return rt.texture;
+    }
+
+    /* --- B. ROUNDED BEVELED EXTRUDE GEOMETRY HELPER (NO SHARP 90° EDGES!) --- */
+    function createBeveledSlab(w, d, h, radius = 0.16, bevel = 0.035) {
+      const s = new THREE.Shape();
+      const hw = w / 2 - bevel, hd = d / 2 - bevel;
+      const r = Math.min(radius, hw * 0.45, hd * 0.45);
+      s.moveTo(-hw + r, -hd);
+      s.lineTo(hw - r, -hd);
+      s.quadraticCurveTo(hw, -hd, hw, -hd + r);
+      s.lineTo(hw, hd - r);
+      s.quadraticCurveTo(hw, hd, hw - r, hd);
+      s.lineTo(-hw + r, hd);
+      s.quadraticCurveTo(-hw, hd, -hw, hd - r);
+      s.lineTo(-hw, -hd + r);
+      s.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+
+      const depth = Math.max(0.01, h - bevel * 2);
+      const geo = new THREE.ExtrudeGeometry(s, {
+        depth,
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: 4,
+        curveSegments: 10
+      });
+      // Orient so thickness is along +Y, centered at origin
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, -depth / 2, 0);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    /* --- C. HIGH-RES PROCEDURAL PBR TEXTURES (OAK WOOD, FELT MAT, KEYBOARD, HEX SHIELD, CONTACT SHADOWS) --- */
+    function buildAllPBRTextures() {
+      // 1) Warm Natural Oak Wood Desk (Albedo + Bump/Roughness)
+      {
+        const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+        const g = c.getContext('2d');
+        const cb = document.createElement('canvas'); cb.width = 1024; cb.height = 1024;
+        const gb = cb.getContext('2d');
+
+        g.fillStyle = '#cfa982'; g.fillRect(0, 0, 1024, 1024);
+        gb.fillStyle = '#808080'; gb.fillRect(0, 0, 1024, 1024);
+
+        // Subtle plank bands + organic wood grain streaks
+        for (let p = 0; p < 6; p++) {
+          const py = p * (1024 / 6);
+          const tone = p % 2 === 0 ? 'rgba(255,244,230,0.09)' : 'rgba(120,76,40,0.06)';
+          g.fillStyle = tone; g.fillRect(0, py, 1024, 1024 / 6);
+          g.fillStyle = 'rgba(92,58,30,0.22)'; g.fillRect(0, py, 1024, 2);
+          gb.fillStyle = '#383838'; gb.fillRect(0, py, 1024, 3);
+        }
+        for (let i = 0; i < 420; i++) {
+          const y = Math.random() * 1024;
+          const amp = 2 + Math.random() * 6;
+          const freq = 0.004 + Math.random() * 0.008;
+          const dark = Math.random() > 0.45;
+          g.strokeStyle = dark ? `rgba(118,74,38,${0.04 + Math.random() * 0.09})` : `rgba(255,242,222,${0.04 + Math.random() * 0.08})`;
+          g.lineWidth = 1 + Math.random() * 3.5;
+          gb.strokeStyle = dark ? 'rgba(60,60,60,0.18)' : 'rgba(195,195,195,0.14)';
+          gb.lineWidth = g.lineWidth;
+          g.beginPath(); gb.beginPath();
+          for (let x = 0; x <= 1024; x += 32) {
+            const yy = y + Math.sin(x * freq + i) * amp;
+            if (x === 0) { g.moveTo(x, yy); gb.moveTo(x, yy); }
+            else { g.lineTo(x, yy); gb.lineTo(x, yy); }
+          }
+          g.stroke(); gb.stroke();
+        }
+        TEX.woodColor = new THREE.CanvasTexture(c);
+        TEX.woodColor.encoding = THREE.sRGBEncoding;
+        TEX.woodColor.wrapS = TEX.woodColor.wrapT = THREE.RepeatWrapping;
+        TEX.woodColor.repeat.set(2.2, 1.5);
+        TEX.woodBump = new THREE.CanvasTexture(cb);
+        TEX.woodBump.wrapS = TEX.woodBump.wrapT = THREE.RepeatWrapping;
+        TEX.woodBump.repeat.set(2.2, 1.5);
+      }
+
+      // 2) Woven Dark Charcoal Felt Desk Mat Texture
+      {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+        const g = c.getContext('2d');
+        g.fillStyle = '#273142'; g.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 6500; i++) {
+          const x = Math.random() * 512, y = Math.random() * 512;
+          g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.09)';
+          g.fillRect(x, y, 2, 2);
+        }
+        // Subtle stitched border
+        g.strokeStyle = 'rgba(148,163,184,0.32)'; g.lineWidth = 3; g.setLineDash([7, 6]);
+        g.strokeRect(14, 14, 484, 484);
+        TEX.felt = new THREE.CanvasTexture(c);
+        TEX.felt.encoding = THREE.sRGBEncoding;
+      }
+
+      // 3) Ultra-Crisp MacBook/Ultrabook Backlit Keyboard + Glass Trackpad (1024x640)
+      {
+        const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
+        const g = c.getContext('2d');
+        // Brushed silver aluminum deck
+        const grd = g.createLinearGradient(0, 0, 1024, 640);
+        grd.addColorStop(0, '#dbe2ea'); grd.addColorStop(0.5, '#cbd5e1'); grd.addColorStop(1, '#bcc7d4');
+        g.fillStyle = grd; g.fillRect(0, 0, 1024, 640);
+        g.fillStyle = 'rgba(255,255,255,0.12)';
+        for (let y = 0; y < 640; y += 3) g.fillRect(0, y, 1024, 1);
+
+        // Speaker grilles left & right
+        g.fillStyle = 'rgba(15,23,42,0.38)';
+        for (let sx of [32, 956]) {
+          for (let y = 58; y < 370; y += 9) {
+            for (let x = 0; x < 34; x += 8) {
+              g.beginPath(); g.arc(sx + x, y, 1.8, 0, Math.PI * 2); g.fill();
+            }
+          }
+        }
+
+        // Recessed black keyboard well
+        g.fillStyle = '#0f172a';
+        roundRect(g, 82, 46, 860, 344, 14); g.fill();
+
+        const rows = [
+          ['Esc','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','⏻'],
+          ['`','1','2','3','4','5','6','7','8','9','0','-','=','⌫'],
+          ['Tab','Q','W','E','R','T','Y','U','I','O','P','[',']','\\'],
+          ['Caps','A','S','D','F','G','H','J','K','L',';','\'','Enter'],
+          ['Shift','Z','X','C','V','B','N','M',',','.','/','Shift'],
+          ['Fn','Ctrl','Alt','Cmd','SPACE','Cmd','Alt','◀','▲▼','▶']
+        ];
+        rows.forEach((keys, rIdx) => {
+          const ky = 58 + rIdx * 54;
+          const kh = rIdx === 0 ? 36 : 46;
+          let kx = 94;
+          const totalW = 836;
+          const weights = keys.map(k => k === 'SPACE' ? 4.4 : (['Enter','Shift','⌫','Caps'].includes(k) ? 1.85 : (k === 'Tab' ? 1.45 : 1)));
+          const sumW = weights.reduce((a, b) => a + b, 0);
+          keys.forEach((k, kIdx) => {
+            const kw = (weights[kIdx] / sumW) * (totalW - (keys.length - 1) * 6);
+            // Subtle white backlight halo + matte dark keycap
+            g.fillStyle = 'rgba(186,230,253,0.16)';
+            roundRect(g, kx - 1, ky - 1, kw + 2, kh + 2, 7); g.fill();
+            g.fillStyle = '#1e293b';
+            roundRect(g, kx, ky, kw, kh, 6); g.fill();
+            if (k !== 'SPACE') {
+              g.fillStyle = '#e2e8f0';
+              g.font = `bold ${k.length > 2 ? 12 : 15}px Segoe UI, sans-serif`;
+              g.textAlign = 'center';
+              g.fillText(k, kx + kw / 2, ky + kh / 2 + 5);
+            }
+            kx += kw + 6;
+          });
+        });
+
+        // Large frosted glass Force-Touch trackpad
+        g.fillStyle = '#b4c0ce';
+        roundRect(g, 316, 412, 392, 200, 14); g.fill();
+        g.strokeStyle = 'rgba(71,85,105,0.45)'; g.lineWidth = 2.5;
+        roundRect(g, 316, 412, 392, 200, 14); g.stroke();
+
+        TEX.keyboard = new THREE.CanvasTexture(c);
+        TEX.keyboard.encoding = THREE.sRGBEncoding;
+        TEX.keyboard.anisotropy = 8;
+      }
+
+      // 4) Soft Baked Contact Shadow Texture (stops objects from floating!)
+      {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+        const g = c.getContext('2d');
+        const grd = g.createRadialGradient(128, 128, 20, 128, 128, 124);
+        grd.addColorStop(0, 'rgba(15, 23, 42, 0.56)');
+        grd.addColorStop(0.55, 'rgba(15, 23, 42, 0.28)');
+        grd.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
+        g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+        TEX.contactShadow = new THREE.CanvasTexture(c);
+      }
+
+      // 5) Sleek Hexagonal Holographic Firewall Texture
+      {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+        const g = c.getContext('2d');
+        const grd = g.createLinearGradient(0, 0, 0, 256);
+        grd.addColorStop(0, 'rgba(239,68,68,0.06)');
+        grd.addColorStop(0.5, 'rgba(239,68,68,0.28)');
+        grd.addColorStop(1, 'rgba(220,38,38,0.52)');
+        g.fillStyle = grd; g.fillRect(0, 0, 512, 256);
+        g.strokeStyle = 'rgba(254,202,202,0.58)'; g.lineWidth = 2;
+        const r = 20, dx = r * 1.5, dy = r * Math.sqrt(3);
+        for (let row = -1; row < 12; row++) {
+          for (let col = -1; col < 20; col++) {
+            const cx = col * dx;
+            const cy = row * dy + (col % 2 ? dy / 2 : 0);
+            g.beginPath();
+            for (let k = 0; k < 6; k++) {
+              const a = (Math.PI / 3) * k;
+              const px = cx + r * Math.cos(a), py = cy + r * Math.sin(a);
+              if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
+            }
+            g.closePath(); g.stroke();
+          }
+        }
+        TEX.hexShield = new THREE.CanvasTexture(c);
+        TEX.hexShield.wrapS = TEX.hexShield.wrapT = THREE.RepeatWrapping;
+        TEX.hexShield.repeat.set(3, 1);
+      }
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function makeWin11ScreenTex(machineTitle, wifiTxt, ipTxt, fwOn, extraLine, accentHex) {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
+      const g = c.getContext('2d');
+
+      // Windows 11 Bloom Wallpaper gradient
+      const bg = g.createLinearGradient(0, 0, 1024, 640);
+      bg.addColorStop(0, '#0c234b'); bg.addColorStop(0.45, '#1d4ed8'); bg.addColorStop(1, '#38bdf8');
+      g.fillStyle = bg; g.fillRect(0, 0, 1024, 640);
+
+      // Soft abstract Windows 11 bloom petals
+      const petal = g.createRadialGradient(540, 300, 40, 540, 300, 340);
+      petal.addColorStop(0, 'rgba(125,211,252,0.55)');
+      petal.addColorStop(0.6, 'rgba(37,99,235,0.28)');
+      petal.addColorStop(1, 'rgba(15,23,42,0)');
+      g.fillStyle = petal; g.fillRect(0, 0, 1024, 640);
+
+      // Sleek Terminal / Status Window floating on Desktop
+      g.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      roundRect(g, 88, 56, 848, 470, 22); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 3;
+      roundRect(g, 88, 56, 848, 470, 22); g.stroke();
+
+      // Window title bar
+      g.fillStyle = accentHex;
+      roundRect(g, 88, 56, 848, 76, 20); g.fill();
+      g.fillRect(88, 106, 848, 26);
+
+      g.fillStyle = '#ffffff'; g.font = 'bold 34px Segoe UI, sans-serif'; g.textAlign = 'left';
+      g.fillText(machineTitle, 126, 106);
+
+      // Status pill top right
+      g.fillStyle = fwOn ? '#dc2626' : '#16a34a';
+      roundRect(g, 645, 72, 265, 44, 22); g.fill();
+      g.fillStyle = '#ffffff'; g.font = 'bold 23px Segoe UI, sans-serif'; g.textAlign = 'center';
+      g.fillText(fwOn ? '🛡️ FIREWALL: BẬT' : '🔓 FIREWALL: TẮT', 777, 102);
+
+      // Big clear technical lines on screen
+      g.textAlign = 'left';
+      g.fillStyle = '#94a3b8'; g.font = 'bold 24px Consolas, monospace';
+      g.fillText('WI-FI :', 130, 205);
+      g.fillStyle = wifiTxt.includes('Lab_SV') ? '#4ade80' : '#fbbf24';
+      g.font = 'bold 34px Consolas, monospace';
+      g.fillText(wifiTxt, 270, 205);
+
+      g.fillStyle = '#94a3b8'; g.font = 'bold 24px Consolas, monospace';
+      g.fillText('IPv4  :', 130, 285);
+      g.fillStyle = '#38bdf8'; g.font = 'bold 42px Consolas, monospace';
+      g.fillText(ipTxt, 270, 288);
+
+      // Extra live status line (Server / Ping / Chat)
+      g.fillStyle = 'rgba(30,41,59,0.95)';
+      roundRect(g, 126, 345, 772, 132, 14); g.fill();
+      g.fillStyle = '#f8fafc'; g.font = 'bold 30px Consolas, monospace';
+      g.fillText(extraLine, 154, 422);
+
+      // Windows 11 Frosted Taskbar
+      g.fillStyle = 'rgba(15, 23, 42, 0.85)'; g.fillRect(0, 578, 1024, 62);
+      // Centered taskbar icons
+      const icons = ['#38bdf8', '#f59e0b', '#22c55e', '#a855f7'];
+      icons.forEach((col, i) => {
+        g.fillStyle = col;
+        roundRect(g, 428 + i * 48, 592, 32, 32, 7); g.fill();
+      });
+      g.fillStyle = '#e2e8f0'; g.font = 'bold 20px Segoe UI, sans-serif'; g.textAlign = 'right';
+      g.fillText(wifiTxt.includes('Lab_SV') ? '📶 Lab_SV   23:05' : '📶 Offline   23:05', 994, 616);
+
+      const t = new THREE.CanvasTexture(c);
+      t.encoding = THREE.sRGBEncoding;
+      t.anisotropy = 8;
+      return t;
+    }
+
+    function makePhoneScreenTex(on, cnt) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 1024;
+      const g = c.getContext('2d');
+      g.fillStyle = '#f8fafc'; g.fillRect(0, 0, 512, 1024);
+
+      // Status bar + Dynamic Island
+      g.fillStyle = '#0f172a';
+      roundRect(g, 176, 22, 160, 42, 21); g.fill();
+      g.font = 'bold 26px Segoe UI, sans-serif'; g.textAlign = 'left';
+      g.fillText('23:05', 32, 52);
+      g.textAlign = 'right'; g.fillText('5G 🔋', 480, 52);
+
+      // Header
+      g.fillStyle = '#0f172a'; g.font = 'bold 42px Segoe UI, sans-serif'; g.textAlign = 'left';
+      g.fillText('Điểm phát sóng', 36, 150);
+
+      // Big status card
+      g.fillStyle = on ? '#dcfce7' : '#fee2e2';
+      roundRect(g, 32, 190, 448, 220, 32); g.fill();
+      g.strokeStyle = on ? '#22c55e' : '#ef4444'; g.lineWidth = 6;
+      roundRect(g, 32, 190, 448, 220, 32); g.stroke();
+
+      g.fillStyle = on ? '#15803d' : '#b91c1c';
+      g.font = 'bold 54px Segoe UI, sans-serif'; g.textAlign = 'center';
+      g.fillText(on ? 'ĐANG BẬT' : 'ĐANG TẮT', 256, 290);
+      g.fillStyle = '#334155'; g.font = 'bold 30px Segoe UI, sans-serif';
+      g.fillText(on ? 'Mobile Hotspot Active' : 'Chạm để phát Wi-Fi', 256, 355);
+
+      // Info cards
+      const rows = [
+        ['Tên Wi-Fi', 'Lab_SV'],
+        ['Mật khẩu', '12345678'],
+        ['Gateway', '192.168.43.1'],
+        ['Laptop nối', `${cnt} / 2 máy`]
+      ];
+      rows.forEach(([k, v], i) => {
+        const y = 450 + i * 120;
+        g.fillStyle = '#ffffff';
+        roundRect(g, 32, y, 448, 96, 22); g.fill();
+        g.strokeStyle = '#cbd5e1'; g.lineWidth = 3;
+        roundRect(g, 32, y, 448, 96, 22); g.stroke();
+        g.fillStyle = '#64748b'; g.font = 'bold 26px Segoe UI, sans-serif'; g.textAlign = 'left';
+        g.fillText(k, 58, y + 58);
+        g.fillStyle = i === 3 ? '#16a34a' : '#0f172a';
+        g.font = 'bold 30px Consolas, monospace'; g.textAlign = 'right';
+        g.fillText(v, 454, y + 58);
+      });
+
+      const t = new THREE.CanvasTexture(c);
+      t.encoding = THREE.sRGBEncoding;
+      t.anisotropy = 8;
+      return t;
+    }
+
+    function makePortPlateTex(txt, bgHex, borderHex) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = bgHex; roundRect(g, 6, 6, 244, 116, 18); g.fill();
+      g.strokeStyle = borderHex; g.lineWidth = 8; roundRect(g, 6, 6, 244, 116, 18); g.stroke();
+      g.fillStyle = '#ffffff'; g.font = 'bold 42px Consolas, monospace'; g.textAlign = 'center';
+      g.fillText(txt, 128, 78);
+      const t = new THREE.CanvasTexture(c);
+      t.encoding = THREE.sRGBEncoding;
+      return t;
+    }
+
+    /* --- D. REALISTIC HARDWARE MODEL BUILDERS --- */
+    function addContactShadow(parent, w, d, x = 0, z = 0, opacity = 0.72) {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, d),
+        new THREE.MeshBasicMaterial({ map: TEX.contactShadow, transparent: true, opacity, depthWrite: false })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.008, z);
+      parent.add(m);
+    }
+
+    function buildPhotorealLaptop(screenTex) {
+      const g = new THREE.Group();
+
+      // Soft baked contact shadow under desk mat & laptop
+      addContactShadow(g, 5.4, 4.0, 0.15, 0.1, 0.45);
+
+      // Woven Charcoal Felt Desk Mat (beveled thin pad)
+      const matMesh = new THREE.Mesh(
+        createBeveledSlab(4.8, 3.4, 0.045, 0.25, 0.012),
+        new THREE.MeshStandardMaterial({ map: TEX.felt, roughness: 0.92, metalness: 0.02 })
+      );
+      matMesh.position.set(0.18, 0.024, 0.05);
+      matMesh.receiveShadow = true;
+      g.add(matMesh);
+
+      // Soft contact shadow directly under laptop aluminum chassis
+      addContactShadow(g, 3.35, 2.35, -0.32, 0.14, 0.8);
+
+      // Anodized Aluminum Unibody Base (MacBook / ZenBook style!)
+      const aluMat = new THREE.MeshPhysicalMaterial({
+        color: 0xd8dfe8,
+        metalness: 0.88,
+        roughness: 0.24,
+        clearcoat: 0.2,
+        clearcoatRoughness: 0.35
+      });
+
+      const base = new THREE.Mesh(createBeveledSlab(2.92, 2.02, 0.11, 0.14, 0.025), aluMat);
+      base.position.set(-0.32, 0.1, 0.14);
+      base.castShadow = true; base.receiveShadow = true;
+      g.add(base);
+
+      // High-res Keyboard + Trackpad top plane
+      const kb = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.74, 1.84),
+        new THREE.MeshStandardMaterial({ map: TEX.keyboard, roughness: 0.45, metalness: 0.35 })
+      );
+      kb.rotation.x = -Math.PI / 2;
+      kb.position.set(-0.32, 0.158, 0.14);
+      g.add(kb);
+
+      // Side USB-C ports (realistic metallic recess)
+      for (let i = 0; i < 2; i++) {
+        const port = new THREE.Mesh(
+          new THREE.BoxGeometry(0.04, 0.03, 0.11),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+        );
+        port.position.set(1.14, 0.1, -0.35 + i * 0.24);
+        g.add(port);
+      }
+
+      // Dark anodized hinge clutch
+      const hinge = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.052, 0.052, 2.05, 18),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.28 })
+      );
+      hinge.rotation.z = Math.PI / 2;
+      hinge.position.set(-0.32, 0.17, -0.82);
+      g.add(hinge);
+
+      // Thin Beveled Screen Lid tilted at realistic 104°
+      const lid = new THREE.Group();
+      lid.position.set(-0.32, 0.17, -0.82);
+      lid.rotation.x = -0.24;
+
+      const lidShell = new THREE.Mesh(createBeveledSlab(2.92, 1.92, 0.068, 0.14, 0.018), aluMat);
+      lidShell.rotation.x = Math.PI / 2;
+      lidShell.position.set(0, 0.96, -0.035);
+      lidShell.castShadow = true;
+      lid.add(lidShell);
+
+      // Glossy black glass display bezel (with physical clearcoat reflection!)
+      const bezel = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.8, 1.8),
+        new THREE.MeshPhysicalMaterial({ color: 0x05070b, roughness: 0.06, metalness: 0.1, clearcoat: 1.0, clearcoatRoughness: 0.04 })
+      );
+      bezel.position.set(0, 0.96, 0.002);
+      lid.add(bezel);
+
+      // Crisp self-lit Windows 11 Display Glass
+      const scr = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.64, 1.64),
+        new THREE.MeshPhysicalMaterial({
+          map: screenTex,
+          emissiveMap: screenTex,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.32,
+          roughness: 0.08,
+          metalness: 0.04,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05
+        })
+      );
+      scr.position.set(0, 0.96, 0.008);
+      lid.add(scr);
+
+      // Tiny webcam lens dot at top center
+      const camDot = new THREE.Mesh(
+        new THREE.CircleGeometry(0.025, 12),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      camDot.position.set(0, 1.815, 0.009);
+      lid.add(camDot);
+
+      g.add(lid);
+
+      // Ergonomic Sculpted Wireless Mouse + Scroll Wheel
+      addContactShadow(g, 0.85, 1.1, 1.72, 0.32, 0.65);
+      const mouseBody = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 20, 14),
+        new THREE.MeshPhysicalMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.2, clearcoat: 0.6 })
+      );
+      mouseBody.scale.set(0.72, 0.42, 1.18);
+      mouseBody.position.set(1.72, 0.14, 0.32);
+      mouseBody.castShadow = true;
+      g.add(mouseBody);
+
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.035, 0.08, 12),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 })
+      );
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(1.72, 0.26, 0.08);
+      g.add(wheel);
+
+      // Sleek Holographic Hexagonal Windows Firewall Shield Dome
+      const fwDome = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.72, 2.72, 2.55, 36, 1, true),
+        new THREE.MeshBasicMaterial({ map: TEX.hexShield, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+      );
+      fwDome.position.set(0.15, 1.32, 0.05);
+      g.add(fwDome);
+
+      const fwRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.72, 0.05, 12, 48),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.9 })
+      );
+      fwRing.rotation.x = Math.PI / 2;
+      fwRing.position.set(0.15, 0.08, 0.05);
+      g.add(fwRing);
+
+      // Sleek Glass Hologram Port Gates (:5000 Open / :5009 Closed)
+      const door5000 = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.15, 0.58),
+        new THREE.MeshBasicMaterial({ map: makePortPlateTex(':5000 MỞ', '#14532d', '#4ade80'), side: THREE.DoubleSide })
+      );
+      door5000.position.set(2.35, 0.95, -0.5);
+      door5000.rotation.y = -0.3;
+      door5000.visible = false;
+      g.add(door5000);
+
+      const door5009 = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.15, 0.58),
+        new THREE.MeshBasicMaterial({ map: makePortPlateTex(':5009 ĐÓNG', '#7f1d1d', '#f87171'), side: THREE.DoubleSide })
+      );
+      door5009.position.set(2.35, 0.95, 0.72);
+      door5009.rotation.y = -0.3;
+      door5009.visible = false;
+      g.add(door5009);
+
+      g.userData = { scr, fwDome, fwRing, door5000, door5009 };
+      return g;
+    }
+
+    function buildPhotorealSmartphone() {
+      const g = new THREE.Group();
+      addContactShadow(g, 2.6, 2.2, 0, 0.05, 0.72);
+
+      // Brushed Aluminum Desk Stand
+      const aluStandMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.26 });
+      const standBase = new THREE.Mesh(createBeveledSlab(1.85, 1.55, 0.14, 0.22, 0.025), aluStandMat);
+      standBase.position.y = 0.07; standBase.castShadow = true; standBase.receiveShadow = true; g.add(standBase);
+
+      const standArm = new THREE.Mesh(createBeveledSlab(0.68, 0.12, 1.35, 0.08, 0.02), aluStandMat);
+      standArm.position.set(0, 0.72, -0.34); standArm.rotation.x = -0.22; standArm.castShadow = true; g.add(standArm);
+
+      // Smartphone Body (Titanium Frame + Glossy Gorilla Glass Screen)
+      const phone = new THREE.Group();
+      phone.position.set(0, 0.22, 0.08);
+      phone.rotation.x = -0.22;
+
+      const tiMat = new THREE.MeshPhysicalMaterial({ color: 0x334155, metalness: 0.9, roughness: 0.22, clearcoat: 0.35 });
+      const body = new THREE.Mesh(createBeveledSlab(1.48, 2.86, 0.14, 0.22, 0.028), tiMat);
+      body.rotation.x = Math.PI / 2;
+      body.position.y = 1.44;
+      body.castShadow = true;
+      phone.add(body);
+
+      const scrTex = makePhoneScreenTex(false, 0);
+      const scr = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.34, 2.7),
+        new THREE.MeshPhysicalMaterial({
+          map: scrTex,
+          emissiveMap: scrTex,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.28,
+          roughness: 0.06,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.03
+        })
+      );
+      scr.position.set(0, 1.44, 0.074);
+      phone.add(scr);
+
+      // Side metallic power button
+      const pwrBtn = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.28, 0.05), aluStandMat);
+      pwrBtn.position.set(0.75, 1.85, 0);
+      phone.add(pwrBtn);
+
+      // Back Triple-Camera Island (visible when orbiting behind phone!)
+      const camBump = new THREE.Mesh(createBeveledSlab(0.56, 0.62, 0.05, 0.1, 0.012), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.25 }));
+      camBump.rotation.x = Math.PI / 2;
+      camBump.position.set(-0.32, 2.38, -0.08);
+      phone.add(camBump);
+      [[-0.44, 2.52], [-0.44, 2.24], [-0.2, 2.38]].forEach(([cx, cy]) => {
+        const lensRing = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 0.04, 18),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.92, roughness: 0.15 })
+        );
+        lensRing.rotation.x = Math.PI / 2;
+        lensRing.position.set(cx, cy, -0.11);
+        phone.add(lensRing);
+      });
+
+      g.add(phone);
+
+      // Smooth Hotspot Signal Ripples above phone
+      const rings = [];
+      for (let i = 0; i < 3; i++) {
+        const r = new THREE.Mesh(
+          new THREE.TorusGeometry(1.0 + i * 0.65, 0.045, 10, 42),
+          new THREE.MeshBasicMaterial({ color: 0x16a34a, transparent: true, opacity: 0.72 })
+        );
+        r.rotation.x = Math.PI / 2; r.position.y = 3.22; r.visible = false;
+        g.add(r); rings.push(r);
+        animatedRings.push({ mesh: r, phase: i * 0.33 });
+      }
+
+      g.userData = { scr, rings };
+      return g;
+    }
+
+    function buildPhotorealRouter() {
+      const g = new THREE.Group();
+      addContactShadow(g, 2.8, 1.9, 0, 0, 0.68);
+
+      const darkChassis = new THREE.MeshPhysicalMaterial({ color: 0x1e293b, roughness: 0.32, metalness: 0.45, clearcoat: 0.35 });
+      const body = new THREE.Mesh(createBeveledSlab(2.3, 1.45, 0.36, 0.16, 0.045), darkChassis);
+      body.position.y = 0.2; body.castShadow = true; body.receiveShadow = true; g.add(body);
+
+      // Amber accent strip + glowing LEDs
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(1.9, 0.04, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.8 })
+      );
+      trim.position.set(0, 0.2, 0.73); g.add(trim);
+      animatedLEDs.push({ mesh: trim, phase: 0.5 });
+
+      // 4 Articulated Tapered Antennas
+      [-0.85, -0.3, 0.3, 0.85].forEach((ax, i) => {
+        const ant = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.025, 0.05, 1.25, 12),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.5 })
+        );
+        ant.position.set(ax, 0.92, -0.58);
+        ant.rotation.z = i < 2 ? 0.14 : -0.14;
+        ant.castShadow = true;
+        g.add(ant);
+      });
+      return g;
+    }
+
+    function buildDeskDecorations() {
+      // Realistic Ceramic Coffee Mug + Handle + Coffee surface (adds human classroom warmth!)
+      const mugG = new THREE.Group();
+      addContactShadow(mugG, 1.05, 1.05, 0, 0, 0.55);
+      const ceramicMat = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.12, metalness: 0.02, clearcoat: 0.95 });
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.72, 24), ceramicMat);
+      cup.position.y = 0.36; cup.castShadow = true; mugG.add(cup);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.042, 10, 20, Math.PI), ceramicMat);
+      handle.rotation.z = -Math.PI / 2; handle.position.set(0.3, 0.38, 0); mugG.add(handle);
+      const coffee = new THREE.Mesh(
+        new THREE.CircleGeometry(0.28, 20),
+        new THREE.MeshPhysicalMaterial({ color: 0x3b1d0c, roughness: 0.08, clearcoat: 1.0 })
+      );
+      coffee.rotation.x = -Math.PI / 2; coffee.position.y = 0.69; mugG.add(coffee);
+      mugG.position.set(-10.8, 0, -2.8);
+      worldGroup.add(mugG);
+
+      // Small Lab Notebook + Pen on desk
+      const nbG = new THREE.Group();
+      addContactShadow(nbG, 2.3, 1.7, 0, 0, 0.5);
+      const cover = new THREE.Mesh(createBeveledSlab(1.85, 1.35, 0.11, 0.06, 0.015), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.65 }));
+      cover.position.y = 0.055; cover.castShadow = true; nbG.add(cover);
+      const pen = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.032, 0.032, 1.25, 12),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.25 })
+      );
+      pen.rotation.z = Math.PI / 2; pen.rotation.y = 0.25; pen.position.set(0.05, 0.14, 0.1);
+      nbG.add(pen);
+      nbG.position.set(-10.2, 0, 4.6); nbG.rotation.y = 0.28;
+      worldGroup.add(nbG);
+    }
+
+    function makeLabel(title, sub = '') {
+      const el = document.createElement('div');
+      el.className = 'label-3d';
+      el.innerHTML = title + (sub ? `<span class="sub">${sub}</span>` : '');
+      labelsLayer.appendChild(el);
+      return el;
+    }
+
+    function addProp(opts) {
+      opts.mesh.position.set(opts.x, opts.y || 0, opts.z);
+      if (opts.rotY) opts.mesh.rotation.y = opts.rotY;
+      worldGroup.add(opts.mesh);
+
+      const hit = new THREE.Mesh(
+        new THREE.BoxGeometry(opts.hitW || 4.8, opts.hitH || 3.2, opts.hitD || 3.6),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hit.position.set(opts.x, (opts.hitH || 3.2) / 2, opts.z);
+      worldGroup.add(hit);
+
+      const beacon = new THREE.Mesh(
+        new THREE.RingGeometry(opts.ringR || 2.1, (opts.ringR || 2.1) + 0.34, 42),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      );
+      beacon.rotation.x = -Math.PI / 2;
+      beacon.position.set(opts.x, 0.03, opts.z);
+      beacon.visible = false;
+      worldGroup.add(beacon);
+
+      const it = {
+        id: opts.id, root: opts.mesh, hitbox: hit, beacon,
+        x: opts.x, y: opts.y || 0, z: opts.z, offsetY: opts.offsetY || 2.95,
+        labelEl: makeLabel(opts.title, opts.sub),
+        onClick: opts.onClick
+      };
+      hit.userData.ref = it;
+      interactables.push(it);
+      props[opts.id] = it;
+      return it;
+    }
+
+    function makeArc(p1, p2, col) {
+      const mid = { x: (p1.x + p2.x) * 0.5, y: 2.9, z: (p1.z + p2.z) * 0.5 };
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(p1.x, p1.y, p1.z),
+        new THREE.Vector3(mid.x, mid.y, mid.z),
+        new THREE.Vector3(p2.x, p2.y, p2.z)
+      ]);
+      const mesh = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 36, 0.065, 10, false),
+        new THREE.MeshPhysicalMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, transparent: true, opacity: 0.78, roughness: 0.15 })
+      );
+      worldGroup.add(mesh);
+      return mesh;
+    }
+
+    let arcA, arcB, arcSch;
+
+    function initThree() {
+      const w = Math.max(320, canvasWrap.clientWidth || 640);
+      const h = Math.max(360, canvasWrap.clientHeight || 480);
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xdbe6f2);
+      scene.fog = new THREE.Fog(0xdbe6f2, 34, 72);
+
+      camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 160);
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      canvasWrap.insertBefore(renderer.domElement, labelsLayer);
+
+      // Attach procedural Studio HDRI Environment to entire scene!
+      scene.environment = buildStudioEnvMap(renderer);
+
+      // 3-Point Photographic Lighting
+      scene.add(new THREE.HemisphereLight(0xf8fafc, 0xc9b092, 0.55));
+
+      const keyLight = new THREE.DirectionalLight(0xfff9f0, 1.05);
+      keyLight.position.set(11, 22, 14);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.camera.near = 4;
+      keyLight.shadow.camera.far = 55;
+      keyLight.shadow.camera.left = -16;
+      keyLight.shadow.camera.right = 16;
+      keyLight.shadow.camera.top = 12;
+      keyLight.shadow.camera.bottom = -12;
+      keyLight.shadow.bias = -0.0005;
+      keyLight.shadow.radius = 3;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.45);
+      rimLight.position.set(-14, 10, -12);
+      scene.add(rimLight);
+
+      raycaster = new THREE.Raycaster();
+      worldGroup = new THREE.Group();
+      scene.add(worldGroup);
+
+      buildAllPBRTextures();
+
+      // Natural Oak Studio Tabletop (Beveled thick solid wood slab)
+      const deskMat = new THREE.MeshStandardMaterial({
+        map: TEX.woodColor,
+        bumpMap: TEX.woodBump,
+        bumpScale: 0.025,
+        roughness: 0.58,
+        metalness: 0.04
+      });
+      const desk = new THREE.Mesh(createBeveledSlab(26.5, 14.5, 0.72, 0.45, 0.06), deskMat);
+      desk.position.y = -0.36;
+      desk.receiveShadow = true;
+      worldGroup.add(desk);
+
+      // Subtle studio backdrop wall far behind desk
+      const wall = new THREE.Mesh(
+        new THREE.PlaneGeometry(75, 32),
+        new THREE.MeshStandardMaterial({ color: 0xe6eef7, roughness: 0.95 })
+      );
+      wall.position.set(0, 10, -14);
+      worldGroup.add(wall);
+
+      buildDeskDecorations();
+
+      // Hardware Props
+      const scrA = makeWin11ScreenTex('🖥️ LAPTOP A (SERVER)', 'Chưa nối Wi-Fi', 'Chưa có IP', true, 'Chờ kết nối mạng Lab_SV', '#16a34a');
+      const scrB = makeWin11ScreenTex('💻 LAPTOP B (CLIENT)', 'WiFi_Truong (Sai)', '10.20.1.55', true, 'Đang ở khác mạng với Máy A', '#2563eb');
+
+      addProp({
+        id: 'phone', mesh: buildPhotorealSmartphone(), x: 0, z: -3.7, hitW: 2.6, hitH: 3.4, hitD: 2.4, ringR: 1.4, offsetY: 3.45,
+        title: '📱 Điện thoại (Hotspot)', sub: 'Đang TẮT',
+        onClick: () => { if (S.step === 1) toggleHotspot(); }
+      });
+
+      addProp({
+        id: 'lapA', mesh: buildPhotorealLaptop(scrA), x: -6.8, z: 1.6, rotY: 0.28, ringR: 2.8, offsetY: 2.95,
+        title: '🖥️ Laptop A (Server)', sub: 'Chưa nối Wi-Fi',
+        onClick: () => handle3DClick('lapA')
+      });
+
+      addProp({
+        id: 'lapB', mesh: buildPhotorealLaptop(scrB), x: 6.8, z: 1.6, rotY: -0.28, ringR: 2.8, offsetY: 2.95,
+        title: '💻 Laptop B (Client)', sub: 'WiFi_Truong (Sai mạng)',
+        onClick: () => handle3DClick('lapB')
+      });
+
+      addProp({
+        id: 'school', mesh: buildPhotorealRouter(), x: 9.8, z: -4.2, rotY: -0.35, hitW: 2.8, hitH: 2.0, hitD: 2.0, ringR: 1.4, offsetY: 2.15,
+        title: '🏢 Wi-Fi Trường', sub: 'Khác mạng (10.20.1.x)',
+        onClick: () => showBanner('Wi-Fi trường khác dải IP với Hotspot nên 2 máy không thấy nhau!', 'warn')
+      });
+
+      arcA = makeArc({ x: -6.4, y: 1.35, z: 1.1 }, { x: -0.45, y: 2.35, z: -3.6 }, 0x16a34a);
+      arcB = makeArc({ x: 6.4, y: 1.35, z: 1.1 }, { x: 0.45, y: 2.35, z: -3.6 }, 0x2563eb);
+      arcSch = makeArc({ x: 7.4, y: 1.35, z: 1.0 }, { x: 9.6, y: 1.1, z: -4.0 }, 0xf59e0b);
+
+      document.getElementById('engine-badge').textContent = '✨ Studio PBR • HDRI • 1 File HTML';
+    }
+
+    function applyCamera(mode) {
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === mode));
+      if (mode === 'overview') {
+        camCtrl.tYaw = 0; camCtrl.tPitch = 0.42; camCtrl.tDist = 21.5; camCtrl.tTarget = { x: 0, y: 1.0, z: 0.2 };
+      } else if (mode === 'phone') {
+        camCtrl.tYaw = 0.08; camCtrl.tPitch = 0.28; camCtrl.tDist = 8.4; camCtrl.tTarget = { x: 0, y: 1.45, z: -3.6 };
+      } else if (mode === 'lapA') {
+        camCtrl.tYaw = -0.3; camCtrl.tPitch = 0.34; camCtrl.tDist = 9.2; camCtrl.tTarget = { x: -6.7, y: 1.15, z: 1.5 };
+      } else if (mode === 'lapB') {
+        camCtrl.tYaw = 0.3; camCtrl.tPitch = 0.34; camCtrl.tDist = 9.2; camCtrl.tTarget = { x: 6.7, y: 1.15, z: 1.5 };
+      }
+    }
+
+    function handle3DClick(id) {
+      if (S.busy) return;
+      if (S.step === 1 && id === 'phone') toggleHotspot();
+      else if (S.step === 2) {
+        if (id === 'lapA' && !S.aWifi) joinHotspotA();
+        else if (id === 'lapB' && S.bWifi !== 'hotspot') joinHotspotB();
+      } else if (S.step === 3 && id === 'lapB') {
+        if (!S.triedTimeout) runPingTimeout();
+        else if (!S.triedUnreach) runPingUnreach();
+      } else if (S.step === 4) {
+        if (id === 'lapA' && S.fwA) toggleFw('A');
+        else if (id === 'lapB' && S.fwB) toggleFw('B');
+        else if (!S.fwA && !S.fwB && !S.pingOk) runPingOk();
+      } else if (S.step === 5) {
+        if (id === 'lapA' && !S.srvOn) startServer();
+        else if (id === 'lapB' && S.srvOn && !S.cliConn) connectClientOk();
+      } else if (S.step === 6 && id === 'lapB') {
+        if (!S.triedWrongPort) testWrongPort();
+        else if (!S.fixedPort) restorePort5000();
+      }
+    }
+
+    function sendPacket3D(pts, opts, onDone) {
+      const vecs = pts.map(p => new THREE.Vector3(p.x, p.y, p.z));
+      const curve = new THREE.CatmullRomCurve3(vecs);
+      const col = opts.color || 0x2563eb;
+
+      const g = new THREE.Group();
+      const glass = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 18, 18),
+        new THREE.MeshPhysicalMaterial({ color: col, transparent: true, opacity: 0.48, roughness: 0.08, clearcoat: 1.0 })
+      );
+      g.add(glass);
+      const core = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 14, 14),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      g.add(core);
+
+      g.position.copy(vecs[0]);
+      worldGroup.add(g);
+
+      const lbl = document.createElement('div');
+      lbl.className = 'pkt-label';
+      lbl.textContent = opts.label || 'Gói tin';
+      labelsLayer.appendChild(lbl);
+
+      const dur = (opts.duration || 2.5) * (S.slow ? 1.6 : 1.0);
+      activePackets.push({ mesh: g, curve, elapsed: 0, duration: dur, lbl, onDone, x: vecs[0].x, y: vecs[0].y, z: vecs[0].z });
+    }
+
+    function showBanner(text, tone = '') {
+      if (!text) { bannerEl.className = 'stage-banner'; return; }
+      bannerEl.textContent = text;
+      bannerEl.className = 'stage-banner show' + (tone ? ' ' + tone : '');
+    }
+
+    function updateScreenMaterial(mesh, newTex) {
+      if (mesh.material.map) mesh.material.map.dispose();
+      mesh.material.map = newTex;
+      mesh.material.emissiveMap = newTex;
+      mesh.material.needsUpdate = true;
+    }
+
+    function sync3D() {
+      const cnt = (S.aWifi ? 1 : 0) + (S.bWifi === 'hotspot' ? 1 : 0);
+
+      // Phone
+      props.phone.root.userData.rings.forEach(r => r.visible = S.hotspotOn);
+      updateScreenMaterial(props.phone.root.userData.scr, makePhoneScreenTex(S.hotspotOn, cnt));
+      props.phone.labelEl.innerHTML = `📱 Điện thoại<span class="sub">${S.hotspotOn ? `🟢 Đang phát Lab_SV (${cnt}/2)` : '⚫ Chưa phát Wi-Fi'}</span>`;
+      props.phone.labelEl.className = 'label-3d ' + (S.hotspotOn ? 'ok' : '');
+
+      // Arcs
+      arcA.visible = S.hotspotOn && S.aWifi;
+      arcB.visible = S.hotspotOn && S.bWifi === 'hotspot';
+      arcSch.visible = S.bWifi === 'school';
+
+      // Laptop A
+      const uA = props.lapA.root.userData;
+      uA.fwDome.visible = S.fwA; uA.fwRing.visible = S.fwA;
+      uA.door5000.visible = S.srvOn;
+      uA.door5009.visible = (S.step === 6);
+      const aExtra = S.srvOn ? '🟢 server.py đang nghe tại :5000' : (S.pingOk ? '✅ Đã thông Ping (4ms)' : (S.fwA ? '🛡️ Tường lửa đang chặn Ping' : '🔓 Đã tắt Tường lửa'));
+      updateScreenMaterial(uA.scr, makeWin11ScreenTex('🖥️ LAPTOP A (SERVER)', S.aWifi ? 'Lab_SV (Hotspot)' : 'Chưa nối Wi-Fi', S.aWifi ? '192.168.43.10' : 'Chưa có IP', S.fwA, aExtra, '#16a34a'));
+      props.lapA.labelEl.innerHTML = `🖥️ Laptop A (Server)<span class="sub">${S.aWifi ? '192.168.43.10' : 'Chưa nối Wi-Fi'} • ${S.fwA ? '🛡️ Tường lửa BẬT' : '🔓 Tường lửa TẮT'}${S.srvOn ? ' • :5000' : ''}</span>`;
+      props.lapA.labelEl.className = 'label-3d ' + (S.fwA ? 'warn' : 'ok');
+
+      // Laptop B
+      const uB = props.lapB.root.userData;
+      uB.fwDome.visible = S.fwB; uB.fwRing.visible = S.fwB;
+      const bExtra = S.cliConn ? '✅ Đã nối tới 192.168.43.10:5000' : (S.pingOk ? '✅ Ping Máy A: 4ms (0% loss)' : (S.bWifi !== 'hotspot' ? '⚠️ Sai mạng Wi-Fi trường!' : 'Chờ kiểm tra Ping / Socket'));
+      updateScreenMaterial(uB.scr, makeWin11ScreenTex('💻 LAPTOP B (CLIENT)', S.bWifi === 'hotspot' ? 'Lab_SV (Hotspot)' : 'WiFi_Truong (Sai)', S.bWifi === 'hotspot' ? '192.168.43.20' : '10.20.1.55', S.fwB, bExtra, '#2563eb'));
+      props.lapB.labelEl.innerHTML = `💻 Laptop B (Client)<span class="sub">${S.bWifi === 'hotspot' ? '192.168.43.20' : '⚠️ Đang nối Wi-Fi Trường'} • ${S.fwB ? '🛡️ Tường lửa BẬT' : '🔓 Tường lửa TẮT'}</span>`;
+      props.lapB.labelEl.className = 'label-3d ' + (S.bWifi !== 'hotspot' || S.fwB ? 'warn' : 'ok');
+
+      // Glow highlight target
+      let glows = [];
+      if (S.step === 1 && !S.hotspotOn) glows = ['phone'];
+      else if (S.step === 2) glows = [!S.aWifi ? 'lapA' : '', S.bWifi !== 'hotspot' ? 'lapB' : ''].filter(Boolean);
+      else if (S.step === 3 && (!S.triedTimeout || !S.triedUnreach)) glows = ['lapB'];
+      else if (S.step === 4) glows = [S.fwA ? 'lapA' : '', S.fwB ? 'lapB' : '', (!S.fwA && !S.fwB && !S.pingOk) ? 'lapB' : ''].filter(Boolean);
+      else if (S.step === 5) glows = [!S.srvOn ? 'lapA' : (!S.cliConn ? 'lapB' : (S.waitSrvReply ? 'lapA' : 'lapB'))];
+      else if (S.step === 6 && !S.fixedPort) glows = ['lapB'];
+
+      interactables.forEach(it => {
+        const hl = glows.includes(it.id);
+        it.beacon.visible = hl;
+        it.labelEl.classList.toggle('glow', hl);
+      });
+    }
+
+    /* =========================================================================
+       3. SIMPLE STEP ACTIONS
+    ========================================================================= */
+    const P_A = { x: -6.4, y: 1.5, z: 1.4 };
+    const P_B = { x: 6.4, y: 1.5, z: 1.4 };
+    const P_PHONE = { x: 0, y: 2.8, z: -3.7 };
+
+    function toggleHotspot() {
+      if (S.busy) return;
+      S.hotspotOn = !S.hotspotOn;
+      if (S.hotspotOn) {
+        S.done.add(1);
+        showBanner('📱 Điện thoại đã phát Wi-Fi "Lab_SV"! Sẵn sàng nối 2 Laptop.', 'ok');
+      } else {
+        S.aWifi = false; S.bWifi = 'school';
+        showBanner('Đã tắt phát Wi-Fi trên điện thoại.', '');
+      }
+      renderAll();
+    }
+
+    function joinHotspotA() {
+      if (S.busy || !S.hotspotOn) return;
+      S.aWifi = true;
+      showBanner('🖥️ Laptop A đã vào Wi-Fi Lab_SV ➜ Nhận IP: 192.168.43.10', 'ok');
+      renderAll();
+    }
+
+    function joinHotspotB() {
+      if (S.busy || !S.hotspotOn) return;
+      S.bWifi = 'hotspot';
+      showBanner('💻 Laptop B đã chuyển sang Wi-Fi Lab_SV ➜ Nhận IP: 192.168.43.20', 'ok');
+      renderAll();
+    }
+
+    function runIpconfigCheck() {
+      if (S.busy) return;
+      S.ipChecked = true;
+      S.done.add(2);
+      showBanner('✅ Cả 2 máy cùng đầu 192.168.43.x ➜ Đã nằm chung 1 mạng!', 'ok');
+      renderAll();
+    }
+
+    function runPingTimeout() {
+      if (S.busy) return;
+      S.busy = true;
+      showBanner('📡 Laptop B gửi gói Ping sang Laptop A (192.168.43.10)...', '');
+      const hitWall = { x: -4.2, y: 1.6, z: 1.4 };
+      sendPacket3D([P_B, P_PHONE, hitWall], { color: 0x2563eb, label: 'Ping ➜ .10', duration: 2.3 }, () => {
+        showBanner('🛡️ BỊ TƯỜNG LỬA CHẶN! Laptop A không trả lời ➜ Báo "Request timed out."', 'warn');
+        sendPacket3D([hitWall, { x: -3.0, y: 2.9, z: 2.7 }], { color: 0xdc2626, label: '❌ Bị chặn!', duration: 1.3 }, () => {
+          S.triedTimeout = true;
+          if (S.triedTimeout && S.triedUnreach) S.done.add(3);
+          S.busy = false;
+          renderAll();
+        });
+      });
+    }
+
+    function runPingUnreach() {
+      if (S.busy) return;
+      S.busy = true;
+      showBanner('📡 Laptop B gửi Ping tới IP sai (192.168.43.99)...', '');
+      const lost = { x: 0, y: 3.3, z: -6.2 };
+      sendPacket3D([P_B, P_PHONE, lost], { color: 0xf59e0b, label: 'Tìm máy .99 ???', duration: 2.2 }, () => {
+        showBanner('❓ KHÔNG TÌM THẤY MÁY .99! Báo "Destination host unreachable."', 'warn');
+        S.triedUnreach = true;
+        if (S.triedTimeout && S.triedUnreach) S.done.add(3);
+        S.busy = false;
+        renderAll();
+      });
+    }
+
+    function toggleFw(which) {
+      if (S.busy) return;
+      if (which === 'A') S.fwA = !S.fwA;
+      else S.fwB = !S.fwB;
+      if (!S.fwA && !S.fwB) showBanner('🔓 Đã tắt Tường lửa cả 2 máy! Nhấn "Ping thử lại" để kiểm tra.', 'ok');
+      else showBanner('Tường lửa màu đỏ sẽ chặn gói Ping. Cần tắt ở cả 2 Laptop.', '');
+      renderAll();
+    }
+
+    function runPingOk() {
+      if (S.busy || S.fwA || S.fwB) return;
+      S.busy = true;
+      showBanner('📡 Gửi Ping từ Laptop B sang Laptop A (Tường lửa đã TẮT)...', '');
+      sendPacket3D([P_B, P_PHONE, P_A], { color: 0x2563eb, label: 'Ping ➜ Máy A', duration: 2.0 }, () => {
+        sendPacket3D([P_A, P_PHONE, P_B], { color: 0x16a34a, label: 'Trả lời (4ms) ✔', duration: 2.0 }, () => {
+          S.pingOk = true;
+          S.done.add(4);
+          showBanner('🎉 PING THÀNH CÔNG! Reply from 192.168.43.10 (time=4ms, 0% loss)', 'ok');
+          S.busy = false;
+          renderAll();
+        });
+      });
+    }
+
+    function startServer() {
+      if (S.busy) return;
+      S.srvOn = true;
+      showBanner('🖥️ Máy A đã mở cửa Server cổng :5000 (bind 0.0.0.0:5000)!', 'ok');
+      renderAll();
+    }
+
+    function tryWrongLoopback() {
+      if (S.busy) return;
+      S.busy = true;
+      showBanner('🔄 Máy B gọi 127.0.0.1 ➜ Gói tin tự quay vòng lại chính Máy B!', 'warn');
+      sendPacket3D(
+        [P_B, { x: 9.2, y: 2.8, z: 3.3 }, { x: 4.8, y: 2.8, z: 3.3 }, P_B],
+        { color: 0xdc2626, label: '↩ 127.0.0.1 (Tự gọi chính máy B!)', duration: 2.4 },
+        () => {
+          S.triedLoopbackErr = true;
+          S.busy = false;
+          renderAll();
+        }
+      );
+    }
+
+    function connectClientOk() {
+      if (S.busy || !S.srvOn) return;
+      S.busy = true;
+      showBanner('🔗 Máy B nối tới đúng IP Máy A (192.168.43.10:5000)...', '');
+      sendPacket3D([P_B, P_PHONE, P_A], { color: 0x2563eb, label: 'Nối 192.168.43.10:5000', duration: 2.1 }, () => {
+        sendPacket3D([P_A, P_PHONE, P_B], { color: 0x16a34a, label: 'Chấp nhận ✔', duration: 1.9 }, () => {
+          S.cliConn = true;
+          showBanner('✅ Đã kết nối 2 máy! Giờ gửi thử 1 câu tiếng Việt có dấu.', 'ok');
+          S.busy = false;
+          renderAll();
+        });
+      });
+    }
+
+    function sendChatFromB() {
+      if (S.busy || !S.cliConn) return;
+      const el = document.getElementById('in-b-msg');
+      const txt = (el && el.value.trim()) ? el.value.trim() : 'Xin chào Máy A! Có dấu tiếng Việt';
+      S.busy = true;
+      S.chatLog.push({ from: 'B', txt });
+      renderAll();
+      showBanner(`💬 Máy B gửi "${txt}" (code tự gắn \\n ở cuối)...`, '');
+      sendPacket3D([P_B, P_PHONE, P_A], { color: 0xf25c05, label: `"${txt.slice(0, 14)}…\\n"`, duration: 2.2 }, () => {
+        S.waitSrvReply = true;
+        showBanner('🖥️ Máy A đã nhận! Người ngồi Máy A phải gõ trả lời thì Máy B mới thấy.', '');
+        S.busy = false;
+        renderAll();
+      });
+    }
+
+    function sendReplyFromA() {
+      if (S.busy || !S.waitSrvReply) return;
+      const el = document.getElementById('in-a-msg');
+      const txt = (el && el.value.trim()) ? el.value.trim() : 'Chào! Máy A đã nhận đủ rồi';
+      S.busy = true;
+      S.chatLog.push({ from: 'A', txt });
+      renderAll();
+      showBanner(`💬 Máy A gửi câu trả lời về cho Máy B...`, '');
+      sendPacket3D([P_A, P_PHONE, P_B], { color: 0x16a34a, label: `"${txt.slice(0, 14)}…\\n"`, duration: 2.2 }, () => {
+        S.waitSrvReply = false;
+        S.chatDone = true;
+        S.done.add(5);
+        showBanner('🎉 Hoàn tất Chat 2 Laptop qua Wi-Fi Hotspot!', 'ok');
+        S.busy = false;
+        renderAll();
+      });
+    }
+
+    function testWrongPort() {
+      if (S.busy) return;
+      S.busy = true;
+      showBanner('🚪 Máy B thử nối sang đúng IP Máy A nhưng sai Cổng :5009...', '');
+      const doorClosed = { x: -4.4, y: 1.1, z: 2.3 };
+      sendPacket3D([P_B, P_PHONE, doorClosed], { color: 0xf59e0b, label: 'Gõ cửa :5009', duration: 2.2 }, () => {
+        showBanner('🚫 CỬA :5009 ĐÓNG! Máy A từ chối ngay ➜ Báo "ConnectionRefusedError"', 'warn');
+        sendPacket3D([doorClosed, P_PHONE, P_B], { color: 0xdc2626, label: '❌ Từ chối (:5009)', duration: 2.0 }, () => {
+          S.triedWrongPort = true;
+          S.busy = false;
+          renderAll();
+        });
+      });
+    }
+
+    function restorePort5000() {
+      if (S.busy) return;
+      S.busy = true;
+      showBanner('✅ Đổi lại đúng Cổng :5000 (cửa xanh đang mở trên Máy A)...', '');
+      const doorOpen = { x: -4.4, y: 1.1, z: 1.1 };
+      sendPacket3D([P_B, P_PHONE, doorOpen], { color: 0x16a34a, label: 'Gõ cửa :5000 ✔', duration: 2.0 }, () => {
+        S.fixedPort = true;
+        S.done.add(6);
+        showBanner('🏆 Chính xác! Đúng IP + Đúng Cổng :5000 ➜ Kết nối thành công!', 'ok');
+        S.busy = false;
+        renderAll();
+      });
+    }
+
+    /* =========================================================================
+       4. STEP NAVIGATION & RIGHT CARD UI
+    ========================================================================= */
+    function goStep(n) {
+      if (S.busy) return;
+      S.step = n;
+      if (n >= 2) S.hotspotOn = true;
+      if (n >= 3) { S.aWifi = true; S.bWifi = 'hotspot'; S.ipChecked = true; }
+      if (n === 3) { S.fwA = true; S.fwB = true; }
+      if (n >= 5) { S.fwA = false; S.fwB = false; S.pingOk = true; }
+      if (n === 6) { S.srvOn = true; }
+      showBanner('', '');
+      renderAll();
+    }
+
+    function renderGuideCard() {
+      document.querySelectorAll('.sp-btn').forEach(b => {
+        const n = Number(b.dataset.step);
+        b.classList.toggle('active', n === S.step);
+        b.classList.toggle('done', S.done.has(n));
+      });
+
+      const tag = document.getElementById('g-tag');
+      const title = document.getElementById('g-title');
+      const sub = document.getElementById('g-sub');
+      const body = document.getElementById('g-body');
+      const foot = document.getElementById('g-foot');
+
+      tag.textContent = `BƯỚC ${S.step} / 6`;
+
+      if (S.step === 1) {
+        title.textContent = '1. Bật phát Wi-Fi trên điện thoại';
+        sub.textContent = 'Dùng 1 điện thoại làm trạm phát Wi-Fi riêng cho 2 Laptop.';
+        body.innerHTML = `
+          <div class="act-card ${S.hotspotOn ? 'done' : 'focus'}">
+            <div class="row-between">
+              <div>
+                <div class="big-title">📱 Điểm phát sóng (Hotspot)</div>
+                <div class="sub-txt">Tên Wi-Fi: <b>Lab_SV</b> • Mật khẩu: <b>12345678</b></div>
+              </div>
+              <button class="big-switch ${S.hotspotOn ? 'on' : ''}" id="sw-hs"></button>
+            </div>
+            <button class="btn ${S.hotspotOn ? 'btn-soft' : 'btn-green'} btn-lg" id="btn-hs-act">
+              ${S.hotspotOn ? '✅ Đang phát Wi-Fi Lab_SV' : '📡 Bấm để BẬT phát Wi-Fi'}
+            </button>
+          </div>
+          <div class="takeaway ${S.hotspotOn ? 'ok' : 'info'}">
+            <span class="ic">💡</span>
+            <span>${S.hotspotOn
+              ? 'Xong Bước 1! Điện thoại đã phát sóng xanh. Bấm "Sang Bước 2" để nối 2 Laptop vào.'
+              : 'Vì sao dùng Hotspot? Wi-Fi trường thường chặn các máy nhìn thấy nhau. Phát từ điện thoại sẽ thông ngay.'}</span>
+          </div>`;
+        document.getElementById('sw-hs').addEventListener('click', toggleHotspot);
+        document.getElementById('btn-hs-act').addEventListener('click', toggleHotspot);
+        foot.innerHTML = `<span></span><button class="btn btn-primary" id="btn-next" ${S.hotspotOn ? '' : 'disabled'}>Sang Bước 2 ➜</button>`;
+        if (S.hotspotOn) document.getElementById('btn-next').addEventListener('click', () => goStep(2));
+
+      } else if (S.step === 2) {
+        title.textContent = '2. Nối 2 Laptop chung Wi-Fi & Xem IP';
+        sub.textContent = 'Cả 2 máy phải bắt đúng Wi-Fi "Lab_SV" để có IP cùng dải.';
+        const bothJoined = S.aWifi && S.bWifi === 'hotspot';
+        body.innerHTML = `
+          <div class="act-card ${S.aWifi ? 'done' : 'focus'}">
+            <div class="row-between">
+              <div>
+                <div class="big-title">🖥️ Laptop A (Server)</div>
+                <div class="sub-txt">${S.aWifi ? '✅ Đã nối Lab_SV' : 'Chưa nối Wi-Fi nào'}</div>
+              </div>
+              <button class="btn ${S.aWifi ? 'btn-soft' : 'btn-green'}" id="btn-a-wifi" ${S.aWifi ? 'disabled' : ''}>${S.aWifi ? 'Đã nối ✓' : 'Nối Lab_SV'}</button>
+            </div>
+          </div>
+
+          <div class="act-card ${S.bWifi === 'hotspot' ? 'done' : 'warn'}">
+            <div class="row-between">
+              <div>
+                <div class="big-title">💻 Laptop B (Client)</div>
+                <div class="sub-txt">${S.bWifi === 'hotspot' ? '✅ Đã nối Lab_SV' : '⚠️ Đang nối nhầm Wi-Fi Trường!'}</div>
+              </div>
+              <button class="btn ${S.bWifi === 'hotspot' ? 'btn-soft' : 'btn-orange'}" id="btn-b-wifi" ${S.bWifi === 'hotspot' ? 'disabled' : ''}>${S.bWifi === 'hotspot' ? 'Đã nối ✓' : 'Đổi sang Lab_SV'}</button>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-lg" id="btn-ipcfg" ${bothJoined ? '' : 'disabled'}>
+            🔍 Gõ lệnh ipconfig xem IP của 2 máy
+          </button>
+
+          ${S.ipChecked ? `
+            <div class="mini-cmd">🖥️ Laptop A (Server):
+  IPv4 Address : <span class="hl-ok">192.168.43.10</span>
+
+💻 Laptop B (Client):
+  IPv4 Address : <span class="hl-ok">192.168.43.20</span></div>
+            <div class="takeaway ok"><span class="ic">✅</span><span>Giống nhau 3 số đầu <b>192.168.43.x</b> ➜ 2 máy đã ở chung 1 mạng! Nhớ IP Máy A là <b>192.168.43.10</b>.</span></div>
+          ` : ''}
+        `;
+        document.getElementById('btn-a-wifi').addEventListener('click', joinHotspotA);
+        document.getElementById('btn-b-wifi').addEventListener('click', joinHotspotB);
+        document.getElementById('btn-ipcfg').addEventListener('click', runIpconfigCheck);
+        foot.innerHTML = `<button class="btn btn-soft" id="btn-prev">← Bước 1</button><button class="btn btn-primary" id="btn-next" ${S.ipChecked ? '' : 'disabled'}>Sang Bước 3 ➜</button>`;
+        document.getElementById('btn-prev').addEventListener('click', () => goStep(1));
+        if (S.ipChecked) document.getElementById('btn-next').addEventListener('click', () => goStep(3));
+
+      } else if (S.step === 3) {
+        title.textContent = '3. Ping thất bại là gì?';
+        sub.textContent = 'Thử 2 tình huống lỗi hay gặp nhất trên phòng máy để biết cách bắt bệnh.';
+        body.innerHTML = `
+          <div class="act-card ${S.triedTimeout ? 'done' : 'focus'}">
+            <div class="big-title">Thử 1: Ping khi còn Tường lửa (vòng đỏ)</div>
+            <button class="btn btn-orange btn-lg" id="btn-p-to">📡 Chạy: ping 192.168.43.10</button>
+            ${S.triedTimeout ? `
+              <div class="mini-cmd">Pinging 192.168.43.10:
+<span class="hl-err">Request timed out.</span>
+<span class="hl-err">Request timed out.</span></div>
+              <div class="takeaway warn"><span class="ic">🛡️</span><span><b>Request timed out</b> = Tường lửa Windows của Máy A đang chặn gói Ping!</span></div>
+            ` : ''}
+          </div>
+
+          <div class="act-card ${S.triedUnreach ? 'done' : (S.triedTimeout ? 'focus' : '')}">
+            <div class="big-title">Thử 2: Ping nhầm số IP không có thật (.99)</div>
+            <button class="btn btn-primary btn-lg" id="btn-p-un">📡 Chạy: ping 192.168.43.99</button>
+            ${S.triedUnreach ? `
+              <div class="mini-cmd">Pinging 192.168.43.99:
+<span class="hl-warn">Destination host unreachable.</span></div>
+              <div class="takeaway warn"><span class="ic">❓</span><span><b>Unreachable</b> = Gõ sai IP, hoặc 2 Laptop đang bắt khác Wi-Fi!</span></div>
+            ` : ''}
+          </div>`;
+        document.getElementById('btn-p-to').addEventListener('click', runPingTimeout);
+        document.getElementById('btn-p-un').addEventListener('click', runPingUnreach);
+        const ok3 = S.triedTimeout && S.triedUnreach;
+        foot.innerHTML = `<button class="btn btn-soft" id="btn-prev">← Bước 2</button><button class="btn btn-primary" id="btn-next" ${ok3 ? '' : 'disabled'}>Sang Bước 4 ➜</button>`;
+        document.getElementById('btn-prev').addEventListener('click', () => goStep(2));
+        if (ok3) document.getElementById('btn-next').addEventListener('click', () => goStep(4));
+
+      } else if (S.step === 4) {
+        title.textContent = '4. Tắt Tường lửa & Ping thông nhau';
+        sub.textContent = 'Tắt hết vòng đỏ Windows Firewall trên cả 2 Laptop rồi Ping lại.';
+        const bothOff = !S.fwA && !S.fwB;
+        body.innerHTML = `
+          <div class="act-card ${!S.fwA ? 'done' : 'warn'}">
+            <div class="row-between">
+              <div>
+                <div class="big-title">🛡️ Tường lửa Laptop A</div>
+                <div class="sub-txt">${S.fwA ? 'Đang BẬT (Chặn Ping)' : '🔓 Đã TẮT'}</div>
+              </div>
+              <button class="big-switch ${S.fwA ? 'red-on' : ''}" id="sw-fwa"></button>
+            </div>
+          </div>
+
+          <div class="act-card ${!S.fwB ? 'done' : 'warn'}">
+            <div class="row-between">
+              <div>
+                <div class="big-title">🛡️ Tường lửa Laptop B</div>
+                <div class="sub-txt">${S.fwB ? 'Đang BẬT (Chặn Ping)' : '🔓 Đã TẮT'}</div>
+              </div>
+              <button class="big-switch ${S.fwB ? 'red-on' : ''}" id="sw-fwb"></button>
+            </div>
+          </div>
+
+          <button class="btn btn-green btn-lg" id="btn-ping-ok" ${bothOff ? '' : 'disabled'}>
+            📡 Ping thử lại: ping 192.168.43.10
+          </button>
+
+          ${S.pingOk ? `
+            <div class="mini-cmd">Pinging 192.168.43.10:
+<span class="hl-ok">Reply from 192.168.43.10: time=4ms TTL=128</span>
+<span class="hl-ok">Reply from 192.168.43.10: time=3ms TTL=128</span>
+Packets: Sent = 4, Received = 4 (0% loss)</div>
+            <div class="takeaway ok"><span class="ic">🎉</span><span>Thấy chữ <b>Reply from ... time=4ms</b> là 2 máy đã thông nhau hoàn toàn!</span></div>
+          ` : `
+            <div class="takeaway info"><span class="ic">💡</span><span>Trên máy thật: Mở Start ➜ gõ <b>Firewall</b> ➜ chọn <b>Turn off</b>. Nhớ bật lại sau giờ học!</span></div>
+          `}`;
+        document.getElementById('sw-fwa').addEventListener('click', () => toggleFw('A'));
+        document.getElementById('sw-fwb').addEventListener('click', () => toggleFw('B'));
+        document.getElementById('btn-ping-ok').addEventListener('click', runPingOk);
+        foot.innerHTML = `<button class="btn btn-soft" id="btn-prev">← Bước 3</button><button class="btn btn-primary" id="btn-next" ${S.pingOk ? '' : 'disabled'}>Sang Bước 5 ➜</button>`;
+        document.getElementById('btn-prev').addEventListener('click', () => goStep(3));
+        if (S.pingOk) document.getElementById('btn-next').addEventListener('click', () => goStep(5));
+
+      } else if (S.step === 5) {
+        title.textContent = '5. Chạy Chat Socket giữa 2 Laptop';
+        sub.textContent = 'Nhớ đúng thứ tự: Bật Server ở Máy A trước ➜ Máy B kết nối sau.';
+        const logHtml = S.chatLog.length
+          ? `<div class="mini-cmd">${S.chatLog.map(m => m.from === 'B' ? `💻 Máy B > ${m.txt}` : `<span class="hl-ok">🖥️ Máy A > ${m.txt}</span>`).join('\n')}</div>`
+          : '';
+        body.innerHTML = `
+          <div class="act-card ${S.srvOn ? 'done' : 'focus'}">
+            <div class="row-between">
+              <div class="big-title">1️⃣ Mở Server trên Máy A (:5000)</div>
+              <button class="btn ${S.srvOn ? 'btn-soft' : 'btn-green'} btn-sm" id="btn-srv" ${S.srvOn ? 'disabled' : ''}>${S.srvOn ? 'Đang chạy ✓' : 'Chạy server.py'}</button>
+            </div>
+          </div>
+
+          <div class="act-card ${S.cliConn ? 'done' : (S.srvOn ? 'focus' : '')}">
+            <div class="big-title">2️⃣ Máy B kết nối tới Máy A</div>
+            <button class="btn btn-primary btn-lg" id="btn-cli-ok" ${S.srvOn && !S.cliConn ? '' : 'disabled'}>
+              ${S.cliConn ? '✅ Đã nối tới 192.168.43.10:5000' : '🔗 Nối đúng IP Máy A (192.168.43.10)'}
+            </button>
+            ${!S.cliConn ? `<button class="btn btn-soft btn-sm" id="btn-try-127" ${S.srvOn ? '' : 'disabled'}>🤔 Thử nhập nhầm 127.0.0.1 xem sao?</button>` : ''}
+            ${S.triedLoopbackErr && !S.cliConn ? `<div class="takeaway warn"><span class="ic">↩️</span><span><b>127.0.0.1</b> là tự gọi chính Máy B! Chạy 2 máy phải nhập IP Máy A (<b>192.168.43.10</b>).</span></div>` : ''}
+          </div>
+
+          ${S.cliConn ? `
+            <div class="act-card ${S.chatDone ? 'done' : 'focus'}">
+              <div class="big-title">3️⃣ Gửi &amp; Trả lời tiếng Việt có dấu</div>
+              ${logHtml}
+              ${!S.waitSrvReply ? `
+                <div class="chat-row">
+                  <input class="chat-input" id="in-b-msg" value="Xin chào Máy A! Có dấu tiếng Việt" />
+                  <button class="btn btn-orange btn-sm" id="btn-send-b">Máy B gửi</button>
+                </div>
+              ` : `
+                <div class="takeaway info"><span class="ic">🖥️</span><span>Máy A đã nhận! Giờ gõ câu trả lời ở Máy A:</span></div>
+                <div class="chat-row">
+                  <input class="chat-input" id="in-a-msg" value="Chào! Máy A đã nhận đủ rồi" />
+                  <button class="btn btn-green btn-sm" id="btn-send-a">Máy A trả lời</button>
+                </div>
+              `}
+            </div>
+          ` : ''}`;
+        document.getElementById('btn-srv').addEventListener('click', startServer);
+        document.getElementById('btn-cli-ok').addEventListener('click', connectClientOk);
+        const t127 = document.getElementById('btn-try-127');
+        if (t127) t127.addEventListener('click', tryWrongLoopback);
+        const sb = document.getElementById('btn-send-b');
+        if (sb) sb.addEventListener('click', sendChatFromB);
+        const sa = document.getElementById('btn-send-a');
+        if (sa) sa.addEventListener('click', sendReplyFromA);
+
+        foot.innerHTML = `<button class="btn btn-soft" id="btn-prev">← Bước 4</button><button class="btn btn-primary" id="btn-next" ${S.chatDone ? '' : 'disabled'}>Sang Bước 6 ➜</button>`;
+        document.getElementById('btn-prev').addEventListener('click', () => goStep(4));
+        if (S.chatDone) document.getElementById('btn-next').addEventListener('click', () => goStep(6));
+
+      } else {
+        title.textContent = '6. Thử sai Cổng (:5009) & Nhớ nhanh';
+        sub.textContent = 'Nhìn bên cạnh Máy A: Bảng xanh :5000 đang MỞ, bảng đỏ :5009 đang ĐÓNG.';
+        body.innerHTML = `
+          <div class="act-card ${S.triedWrongPort ? 'done' : 'focus'}">
+            <div class="big-title">Thử 1: Đổi nhầm cổng sang :5009</div>
+            <button class="btn btn-red btn-lg" id="btn-bad-port">❌ Máy B nối sai Cổng :5009</button>
+            ${S.triedWrongPort ? `
+              <div class="mini-cmd"><span class="hl-err">ConnectionRefusedError</span>
+(Máy A từ chối vì không có Server ở :5009)</div>
+              <div class="takeaway warn"><span class="ic">🚪</span><span><b>Ping thông</b> nhưng báo <b>ConnectionRefused</b> = Sai Cổng, hoặc chưa bật <code>server.py</code>!</span></div>
+            ` : ''}
+          </div>
+
+          <div class="act-card ${S.fixedPort ? 'done' : (S.triedWrongPort ? 'focus' : '')}">
+            <div class="big-title">Thử 2: Đổi lại đúng cổng :5000</div>
+            <button class="btn btn-green btn-lg" id="btn-good-port" ${S.triedWrongPort ? '' : 'disabled'}>✅ Máy B nối đúng Cổng :5000</button>
+            ${S.fixedPort ? `<div class="takeaway ok"><span class="ic">🏆</span><span>Hoàn thành mô phỏng! Mở <b>Bảng nhớ nhanh &amp; 4 câu hỏi</b> trước khi làm trên máy thật.</span></div>` : ''}
+          </div>`;
+        document.getElementById('btn-bad-port').addEventListener('click', testWrongPort);
+        document.getElementById('btn-good-port').addEventListener('click', restorePort5000);
+        foot.innerHTML = `<button class="btn btn-soft" id="btn-prev">← Bước 5</button><button class="btn btn-orange" id="btn-finish">📋 Bảng nhớ nhanh &amp; Quiz</button>`;
+        document.getElementById('btn-prev').addEventListener('click', () => goStep(5));
+        document.getElementById('btn-finish').addEventListener('click', openCheatModal);
+      }
+    }
+
+    function renderAll() {
+      sync3D();
+      renderGuideCard();
+    }
+
+    /* =========================================================================
+       5. CHEAT SHEET + 4 QUICK CHECK QUESTIONS
+    ========================================================================= */
+    const QUICK_QS = [
+      { q: '1. Ping hiện "Request timed out" dù đã chung Wi-Fi. Lỗi do đâu?', opts: ['Tường lửa (Firewall) chưa tắt', 'Chưa cài Python'], ans: 0 },
+      { q: '2. Ping hiện "Destination host unreachable". Cần kiểm tra gì?', opts: ['Xem lại đã chung Wi-Fi & đúng IP chưa', 'Xem lại cổng 5000'], ans: 0 },
+      { q: '3. Ping thông 4ms nhưng chạy client.py báo "ConnectionRefusedError". Do đâu?', opts: ['Mạng Wi-Fi bị hỏng', 'Chưa bật server.py hoặc sai Cổng'], ans: 1 },
+      { q: '4. Chạy trên 2 Laptop khác nhau, Máy B phải nhập IP nào?', opts: ['127.0.0.1', 'IPv4 của Máy A (192.168.43.10)'], ans: 1 }
+    ];
+
+    const modalBg = document.getElementById('modal-bg');
+    function openCheatModal() {
+      document.getElementById('m-body').innerHTML = `
+        <div class="cheat-grid">
+          <div class="cheat-box" style="border-color:#f87171; background:#fef2f2;">
+            <b style="color:#b91c1c;">🛡️ Request timed out</b>
+            <span>Do <b>Windows Firewall</b> chặn Ping ➜ Tắt tường lửa ở cả 2 máy.</span>
+          </div>
+          <div class="cheat-box" style="border-color:#fbbf24; background:#fffbeb;">
+            <b style="color:#b45309;">❓ Host unreachable</b>
+            <span>Gõ <b>sai IP</b> hoặc 2 Laptop đang bắt <b>khác Wi-Fi</b>.</span>
+          </div>
+          <div class="cheat-box" style="border-color:#a78bfa; background:#f5f3ff;">
+            <b style="color:#6d28d9;">🚪 ConnectionRefused</b>
+            <span>Ping đã thông, nhưng <b>chưa chạy server.py</b> hoặc <b>sai Cổng (:5000)</b>.</span>
+          </div>
+          <div class="cheat-box" style="border-color:#4ade80; background:#f0fdf4;">
+            <b style="color:#15803d;">✅ Thứ tự làm thật</b>
+            <span>Hotspot ➜ Chung Wi-Fi ➜ <code>ipconfig</code> ➜ Tắt Firewall ➜ Ping OK ➜ Server trước, Client sau.</span>
+          </div>
+        </div>
+
+        <div class="q-box">
+          <div class="q-title">🎯 Thử trí nhớ nhanh (4 câu — bấm chọn đáp án đúng):</div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            ${QUICK_QS.map((item, qi) => `
+              <div>
+                <div style="font-size:13px; font-weight:800; margin-bottom:4px;">${item.q}</div>
+                <div class="q-opts">
+                  ${item.opts.map((o, oi) => `<button class="q-opt" data-qi="${qi}" data-oi="${oi}">${o}</button>`).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>`;
+
+      document.getElementById('m-foot').innerHTML = `<button class="btn btn-primary" id="btn-m-close">Đã hiểu — Đóng lại</button>`;
+      document.getElementById('btn-m-close').addEventListener('click', () => modalBg.classList.remove('open'));
+
+      document.querySelectorAll('.q-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const qi = Number(btn.dataset.qi), oi = Number(btn.dataset.oi);
+          const ans = QUICK_QS[qi].ans;
+          document.querySelectorAll(`.q-opt[data-qi="${qi}"]`).forEach(b => {
+            b.disabled = true;
+            if (Number(b.dataset.oi) === ans) b.classList.add('ok');
+          });
+          if (oi !== ans) btn.classList.add('bad');
+        });
+      });
+
+      modalBg.classList.add('open');
+    }
+
+    function resetAll() {
+      if (S.busy) return;
+      S.step = 1; S.done.clear();
+      S.hotspotOn = false; S.aWifi = false; S.bWifi = 'school'; S.ipChecked = false;
+      S.triedTimeout = false; S.triedUnreach = false;
+      S.fwA = true; S.fwB = true; S.pingOk = false;
+      S.srvOn = false; S.cliConn = false; S.triedLoopbackErr = false;
+      S.waitSrvReply = false; S.chatLog = []; S.chatDone = false;
+      S.triedWrongPort = false; S.fixedPort = false;
+      showBanner('', '');
+      applyCamera('overview');
+      renderAll();
+    }
+
+    /* =========================================================================
+       6. POINTER CONTROLS, RENDER LOOP & MULTI-CDN BOOT
+    ========================================================================= */
+    function bindCanvasControls() {
+      let down = { x: 0, y: 0 };
+      canvasWrap.addEventListener('pointerdown', e => {
+        camCtrl.dragging = true; camCtrl.lastX = e.clientX; camCtrl.lastY = e.clientY;
+        down = { x: e.clientX, y: e.clientY };
+      });
+      canvasWrap.addEventListener('pointermove', e => {
+        const rect = canvasWrap.getBoundingClientRect();
+        if (camCtrl.dragging) {
+          camCtrl.tYaw -= (e.clientX - camCtrl.lastX) * 0.006;
+          camCtrl.tPitch = Math.max(0.16, Math.min(1.22, camCtrl.tPitch + (e.clientY - camCtrl.lastY) * 0.005));
+          camCtrl.lastX = e.clientX; camCtrl.lastY = e.clientY;
+          return;
+        }
+        if (!raycaster || !camera) return;
+        const mx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const my = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(new THREE.Vector2(mx, my), camera);
+        const hits = raycaster.intersectObjects(interactables.map(it => it.hitbox), false);
+        const f = hits.length ? hits[0].object.userData.ref : null;
+        if (hovered !== f) {
+          if (hovered) hovered.root.scale.setScalar(1.0);
+          hovered = f;
+          if (hovered) hovered.root.scale.setScalar(1.03);
+          canvasWrap.classList.toggle('pointer-hover', !!hovered);
+        }
+      });
+      canvasWrap.addEventListener('pointerup', e => {
+        const d = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+        camCtrl.dragging = false;
+        if (d < 6 && hovered && hovered.onClick) hovered.onClick();
+      });
+      canvasWrap.addEventListener('wheel', e => {
+        e.preventDefault();
+        camCtrl.tDist = Math.max(7.0, Math.min(32, camCtrl.tDist + e.deltaY * 0.012));
+      }, { passive: false });
+    }
+
+    function resize() {
+      if (!renderer || !camera) return;
+      const w = Math.max(320, canvasWrap.clientWidth || 640);
+      const h = Math.max(360, canvasWrap.clientHeight || 480);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function project(x, y, z, w, h) {
+      const v = new THREE.Vector3(x, y, z).project(camera);
+      return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, vis: v.z <= 1 };
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const tSec = now * 0.001;
+
+      camCtrl.yaw += (camCtrl.tYaw - camCtrl.yaw) * 0.09;
+      camCtrl.pitch += (camCtrl.tPitch - camCtrl.pitch) * 0.09;
+      camCtrl.dist += (camCtrl.tDist - camCtrl.dist) * 0.09;
+      camCtrl.target.x += (camCtrl.tTarget.x - camCtrl.target.x) * 0.09;
+      camCtrl.target.y += (camCtrl.tTarget.y - camCtrl.target.y) * 0.09;
+      camCtrl.target.z += (camCtrl.tTarget.z - camCtrl.target.z) * 0.09;
+
+      camera.position.set(
+        camCtrl.target.x + Math.sin(camCtrl.yaw) * Math.cos(camCtrl.pitch) * camCtrl.dist,
+        camCtrl.target.y + Math.sin(camCtrl.pitch) * camCtrl.dist,
+        camCtrl.target.z + Math.cos(camCtrl.yaw) * Math.cos(camCtrl.pitch) * camCtrl.dist
+      );
+      camera.lookAt(camCtrl.target.x, camCtrl.target.y, camCtrl.target.z);
+
+      // Gentle holographic scroll on Firewall domes & LED pulse
+      if (TEX.hexShield) TEX.hexShield.offset.x += dt * 0.07;
+      animatedLEDs.forEach(l => { l.mesh.material.emissiveIntensity = 0.5 + 0.6 * Math.abs(Math.sin(tSec * 2.8 + l.phase)); });
+      animatedRings.forEach(r => {
+        if (!r.mesh.visible) return;
+        const p = (tSec * 0.65 + r.phase) % 1;
+        const s = 0.72 + p * 1.15;
+        r.mesh.scale.set(s, s, 1);
+        r.mesh.material.opacity = (1 - p) * 0.7;
+      });
+      interactables.forEach(it => {
+        if (it.beacon.visible) {
+          const s = 1 + Math.sin(tSec * 4.2) * 0.09;
+          it.beacon.scale.set(s, s, 1);
+        }
+      });
+
+      for (let i = activePackets.length - 1; i >= 0; i--) {
+        const p = activePackets[i];
+        p.elapsed += dt;
+        const r = Math.min(1, p.elapsed / p.duration);
+        const t = r * r * (3 - 2 * r);
+        const pos = p.curve.getPointAt(t);
+        pos.y += Math.sin(r * Math.PI) * 0.55;
+        p.mesh.position.copy(pos);
+        p.x = pos.x; p.y = pos.y; p.z = pos.z;
+        if (r >= 1) {
+          worldGroup.remove(p.mesh);
+          if (p.lbl.parentNode) p.lbl.parentNode.removeChild(p.lbl);
+          activePackets.splice(i, 1);
+          if (p.onDone) p.onDone();
+        }
+      }
+
+      renderer.render(scene, camera);
+
+      const w = canvasWrap.clientWidth || 640, h = canvasWrap.clientHeight || 480;
+      interactables.forEach(it => {
+        const p = project(it.x, it.y + it.offsetY, it.z, w, h);
+        it.labelEl.style.opacity = p.vis ? '1' : '0';
+        it.labelEl.style.left = p.x + 'px';
+        it.labelEl.style.top = p.y + 'px';
+      });
+      activePackets.forEach(pkt => {
+        const p = project(pkt.x, pkt.y + 0.85, pkt.z, w, h);
+        pkt.lbl.style.opacity = p.vis ? '1' : '0';
+        pkt.lbl.style.left = p.x + 'px';
+        pkt.lbl.style.top = p.y + 'px';
+      });
+    }
+
+    document.querySelectorAll('.sp-btn').forEach(b => b.addEventListener('click', () => goStep(Number(b.dataset.step))));
+    document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => applyCamera(b.dataset.cam)));
+    document.getElementById('btn-speed').addEventListener('click', e => {
+      S.slow = !S.slow;
+      e.target.textContent = S.slow ? '🐢 Tốc độ: Chậm' : '🐢 Tốc độ: Vừa';
+    });
+    document.getElementById('btn-cheat').addEventListener('click', openCheatModal);
+    document.getElementById('btn-reset').addEventListener('click', resetAll);
+    window.addEventListener('resize', resize);
+
+    const THREE_CDNS = [
+      'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+      'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+      'https://unpkg.com/three@0.128.0/build/three.min.js'
+    ];
+    function loadCDN(i) {
+      if (window.THREE) { boot(); return; }
+      if (i >= THREE_CDNS.length) {
+        document.getElementById('engine-badge').textContent = '⚠️ Cần Internet để nạp Three.js CDN';
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = THREE_CDNS[i];
+      s.onload = () => { if (window.THREE) boot(); else loadCDN(i + 1); };
+      s.onerror = () => loadCDN(i + 1);
+      document.head.appendChild(s);
+    }
+    function boot() {
+      initThree();
+      bindCanvasControls();
+      resize();
+      renderAll();
+      animate();
+    }
+    window.onload = () => loadCDN(0);
+  </script>
+</body>
+</html>
