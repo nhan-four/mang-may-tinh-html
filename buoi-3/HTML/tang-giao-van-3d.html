@@ -148,9 +148,12 @@
       </div>
     </div>
 
-    <!-- 5 Module Tabs -->
+    <!-- 6 Module Tabs (0 + 1..5) -->
     <nav class="flex items-center gap-1 overflow-x-auto max-w-full py-0.5" id="module-nav">
-      <button data-mod="1" class="nav-btn active px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+      <button data-mod="0" class="nav-btn active px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
+        0. Nối Bài 2 → 3
+      </button>
+      <button data-mod="1" class="nav-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
         1. IP, Port &amp; Ghép kênh
       </button>
       <button data-mod="2" class="nav-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">
@@ -222,8 +225,8 @@
         <div class="flex items-center gap-2.5">
           <span class="text-2xl" id="guide-icon">💡</span>
           <div>
-            <p class="text-[11px] uppercase tracking-wider font-semibold text-blue-100" id="guide-subtitle">Phần 1 / 5</p>
-            <h2 class="text-base sm:text-lg font-extrabold leading-tight" id="guide-title">IP, Port &amp; Ghép/Phân kênh</h2>
+            <p class="text-[11px] uppercase tracking-wider font-semibold text-blue-100" id="guide-subtitle">Khởi động</p>
+            <h2 class="text-base sm:text-lg font-extrabold leading-tight" id="guide-title">Nối Bài 2 → Bài 3</h2>
           </div>
         </div>
         <button id="btn-close-guide-x" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white font-bold transition">✕</button>
@@ -339,7 +342,7 @@
 
     // Global App State
     let isPaused = false;
-    let activeModuleId = 1;
+    let activeModuleId = 0;
     let activeModule = null;
     let defaultCamPos = new THREE.Vector3(0, 7.5, 16.5);
     let defaultCamTarget = new THREE.Vector3(0, 1.5, 0);
@@ -587,9 +590,17 @@
     }
 
     /*************************************************************************
-     * GUIDE POPUP DATA FOR ALL 5 MODULES
+     * GUIDE POPUP DATA FOR ALL 6 MODULES (0 + 1..5)
      *************************************************************************/
     const GUIDE_DATA = {
+      0: {
+        icon: '🔗',
+        subtitle: 'Khởi động • Nối kiến thức Bài 2 (Application) → Bài 3 (Transport)',
+        title: 'Từ tin nhắn Messenger đến Máy chủ: Bài 2 dừng ở đâu, Bài 3 bắt đầu từ đâu?',
+        context: 'Ở Bài 2, bạn đã biết ứng dụng Messenger tạo nội dung tin nhắn, hỏi DNS để tìm IP máy chủ và đẩy dữ liệu xuống Socket. Nhưng khi dữ liệu rời khỏi ứng dụng, làm sao nó được đóng gói, gắn cổng và chở đi an toàn? Đó chính là nhiệm vụ của Bài 3 – Tầng Giao Vận!',
+        actions: '1) Nhập tin nhắn Messenger (hoặc chọn chế độ Nhắn tin chữ / Gọi Video). 2) Bấm lần lượt từng bước 1 → 2 → 3 → 4 (hoặc bấm "Chạy tự động cả hành trình"). 3) Quan sát bảng "Cấu trúc gói tin" bên phải và click vào cửa Socket / tầng 3D để xem giải thích.',
+        meaning: 'Tầng Ứng dụng (Bài 2) tạo dữ liệu & tìm IP qua DNS; đi qua cửa Socket là ranh giới bàn giao xuống Tầng Giao Vận (Bài 3) để gắn Port và chọn cách vận chuyển (TCP cho tin nhắn chữ, UDP cho gọi Video).'
+      },
       1: {
         icon: '🏢',
         subtitle: 'Phần 1 / 5 • Đưa dữ liệu tới đúng ứng dụng',
@@ -652,6 +663,711 @@
     document.getElementById('chk-skip-guide').addEventListener('change', (e) => {
       autoShowGuide = !e.target.checked;
     });
+
+    /*************************************************************************
+     * MODULE 0: CẦU NỐI BÀI 2 → BÀI 3 (TIN NHẮN MESSENGER TỚI MÁY CHỦ)
+     *************************************************************************/
+    const Module0 = {
+      mode: 'chat', // 'chat' (TCP, Port 443) | 'video' (UDP, Port 3478)
+      messageText: 'Chiều nay 2h học mạng nhé!',
+      currentStep: 0, // 0..4
+      isAutoRunning: false,
+      timers: [],
+      anims: [],
+      // 3D references
+      dataGroup: null,
+      dataCore: null,
+      dataShell: null,
+      dataLabel: null,
+      dnsServer: null,
+      dnsGlowRing: null,
+      clientSocketFrame: null,
+      serverSocketFrame: null,
+      serverStatusLabel: null,
+      serverAppBox: null,
+
+      getCameraPreset() {
+        return { pos: new THREE.Vector3(0, 6.2, 16.5), target: new THREE.Vector3(0, 1.8, -0.4) };
+      },
+
+      getProtocolConfig() {
+        if (this.mode === 'chat') {
+          return {
+            proto: 'TCP',
+            srcPort: 54321,
+            dstPort: 443,
+            colorHex: 0x2563eb,
+            badge: 'badge-blue',
+            payloadDesc: `"${this.messageText || 'Xin chào!'}" (TLS)`,
+            serverDoneText: '✅ Đã nhận tin nhắn!',
+            ackText: '✓ Đã gửi (ACK)'
+          };
+        }
+        return {
+          proto: 'UDP',
+          srcPort: 54322,
+          dstPort: 3478,
+          colorHex: 0x10b981,
+          badge: 'badge-green',
+          payloadDesc: 'Video Frame 30fps (RTP/SRTP)',
+          serverDoneText: '⚡ Đang phát Video!',
+          ackText: '⚡ Hiển thị tức thì (Không cần ACK)'
+        };
+      },
+
+      createSocketGate(x, y, z, info) {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        const frameMat = new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          emissive: 0xf97316,
+          emissiveIntensity: 0.45,
+          roughness: 0.25,
+          metalness: 0.3
+        });
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.28, 1.9), frameMat);
+        frame.castShadow = true;
+        g.add(frame);
+
+        const portal = new THREE.Mesh(
+          new THREE.BoxGeometry(1.75, 0.32, 1.35),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.55 })
+        );
+        g.add(portal);
+        if (info) g.userData = info;
+        return { group: g, frameMat };
+      },
+
+      init() {
+        this.currentStep = 0;
+        this.isAutoRunning = false;
+        this.clearTimers();
+        this.anims = [];
+
+        const Z_MAIN = 0.5;
+
+        // 1. CLIENT TOWER (Left: x = -6.0, z = 0.5)
+        // Base pedestal
+        const cBase = new THREE.Mesh(
+          new THREE.BoxGeometry(2.9, 0.16, 2.5),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4, metalness: 0.4 })
+        );
+        cBase.position.set(-6.0, 0.08, Z_MAIN);
+        cBase.receiveShadow = true;
+        moduleGroup.add(cBase);
+
+        // Client Transport Layer (y = 0.6)
+        const cTransport = new THREE.Mesh(
+          new THREE.BoxGeometry(2.5, 0.9, 2.1),
+          new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.3, metalness: 0.2, transparent: true, opacity: 0.92 })
+        );
+        cTransport.position.set(-6.0, 0.6, Z_MAIN);
+        cTransport.castShadow = true;
+        cTransport.userData = {
+          infoBadge: 'Tầng Giao Vận (Bài 3)',
+          infoTitle: 'Hệ điều hành (TCP / UDP)',
+          infoDesc: 'Bài 3: Tiếp nhận dữ liệu từ Socket, gắn Src/Dst Port và chọn giao thức vận chuyển TCP (tin nhắn) hoặc UDP (gọi Video).'
+        };
+        moduleGroup.add(cTransport);
+        create3DLabel('🚚 Tầng Giao Vận (Bài 3)<br><span class="text-[10px] text-blue-600">Hệ điều hành (TCP/UDP)</span>', new THREE.Vector3(-6.0, 0.55, Z_MAIN + 1.5));
+
+        // Client SOCKET Gate (y = 1.65)
+        const cSocket = this.createSocketGate(-6.0, 1.65, Z_MAIN, {
+          infoBadge: 'Ranh giới Bài 2 → Bài 3',
+          infoTitle: 'Cửa SOCKET (Client)',
+          infoDesc: 'Ranh giới Bài 2 → Bài 3: Cửa vào/ra để tiến trình Messenger đẩy dữ liệu xuống Hệ điều hành (Tầng Giao Vận).'
+        });
+        moduleGroup.add(cSocket.group);
+        this.clientSocketFrame = cSocket.frameMat;
+        create3DLabel('🚪 SOCKET (Ranh giới)', new THREE.Vector3(-6.0, 1.65, Z_MAIN + 1.35), 'badge-orange');
+
+        // Client Application Layer (y = 2.7)
+        const cApp = new THREE.Mesh(
+          new THREE.BoxGeometry(2.5, 1.15, 2.1),
+          new THREE.MeshStandardMaterial({ color: 0x6366f1, roughness: 0.28, metalness: 0.15, transparent: true, opacity: 0.92 })
+        );
+        cApp.position.set(-6.0, 2.7, Z_MAIN);
+        cApp.castShadow = true;
+        cApp.userData = {
+          infoBadge: 'Tầng Ứng dụng (Bài 2)',
+          infoTitle: 'App Messenger (Process)',
+          infoDesc: 'Bài 2: Tiến trình ứng dụng do lập trình viên tạo ra, tạo thông điệp JSON/TLS và tra DNS để tìm IP máy chủ.'
+        };
+        moduleGroup.add(cApp);
+        create3DLabel('💬 Tầng Ứng dụng (Bài 2)<br><span class="text-[10px] text-purple-600">App Messenger (Process)</span>', new THREE.Vector3(-6.0, 3.85, Z_MAIN));
+        create3DLabel('💻 Client • IP: 192.168.1.10', new THREE.Vector3(-6.0, 0.15, Z_MAIN - 1.55));
+
+        // 2. DNS SERVER (Back Center: x = 0, z = -4.2)
+        const dns = createServerRack(0, 0, -4.2, {
+          infoBadge: 'Bài 2 – Hệ thống tên miền',
+          infoTitle: 'Máy chủ DNS (DNS Server)',
+          infoDesc: 'Phân giải tên miền edge-chat.messenger.com thành địa chỉ IP 157.240.22.35 để máy khách biết gửi tới máy chủ nào.'
+        });
+        dns.scale.setScalar(0.8);
+        moduleGroup.add(dns);
+        this.dnsServer = dns;
+
+        const dnsRing = new THREE.Mesh(
+          new THREE.TorusGeometry(1.35, 0.06, 12, 32),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 })
+        );
+        dnsRing.rotation.x = Math.PI / 2;
+        dnsRing.position.set(0, 0.08, -4.2);
+        moduleGroup.add(dnsRing);
+        this.dnsGlowRing = dnsRing;
+        create3DLabel('📖 DNS Server (Bài 2)<br><span class="text-[10px] text-slate-500">edge-chat.messenger.com → IP</span>', new THREE.Vector3(0, 3.25, -4.2));
+
+        // Dashed line Client App -> DNS Server
+        const dnsLinePts = [new THREE.Vector3(-5.0, 2.7, Z_MAIN), new THREE.Vector3(0, 2.0, -4.2)];
+        const dnsLineGeo = new THREE.BufferGeometry().setFromPoints(dnsLinePts);
+        const dnsLine = new THREE.Line(
+          dnsLineGeo,
+          new THREE.LineDashedMaterial({ color: 0x64748b, dashSize: 0.35, gapSize: 0.25 })
+        );
+        dnsLine.computeLineDistances();
+        moduleGroup.add(dnsLine);
+
+        // 3. INTERNET PIPE (Center: x = 0, y = 0.6, z = 0.5)
+        const pipe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.62, 0.62, 9.0, 24, 1, true),
+          new THREE.MeshPhysicalMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.24,
+            roughness: 0.1,
+            side: THREE.DoubleSide
+          })
+        );
+        pipe.rotation.z = Math.PI / 2;
+        pipe.position.set(0, 0.6, Z_MAIN);
+        pipe.userData = {
+          infoBadge: 'Hạ tầng mạng',
+          infoTitle: 'Mạng Internet',
+          infoDesc: 'Đường truyền vận chuyển các Segment (TCP/UDP) giữa Tầng Giao Vận của Client và Tầng Giao Vận của Máy chủ Messenger.'
+        };
+        moduleGroup.add(pipe);
+
+        [-4.2, -1.4, 1.4, 4.2].forEach(rx => {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.64, 0.035, 10, 28),
+            new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0284c7, emissiveIntensity: 0.25 })
+          );
+          ring.rotation.y = Math.PI / 2;
+          ring.position.set(rx, 0.6, Z_MAIN);
+          moduleGroup.add(ring);
+        });
+        create3DLabel('🌐 Internet<br><span class="text-[10px] text-slate-500">Vận chuyển giữa 2 tiến trình</span>', new THREE.Vector3(0, 1.55, Z_MAIN));
+
+        // 4. MESSENGER SERVER TOWER (Right: x = 6.0, z = 0.5)
+        const sBase = cBase.clone();
+        sBase.position.set(6.0, 0.08, Z_MAIN);
+        moduleGroup.add(sBase);
+
+        // Server Transport Layer (y = 0.6)
+        const sTransport = new THREE.Mesh(
+          new THREE.BoxGeometry(2.5, 0.9, 2.1),
+          new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.3, metalness: 0.2, transparent: true, opacity: 0.92 })
+        );
+        sTransport.position.set(6.0, 0.6, Z_MAIN);
+        sTransport.castShadow = true;
+        sTransport.userData = {
+          infoBadge: 'Tầng Giao Vận (Server)',
+          infoTitle: 'Phân kênh & Bóc vỏ Header',
+          infoDesc: 'Đọc Dst Port (443 cho Chat / 3478 cho Video), bóc lớp vỏ Transport Header và chuyển dữ liệu qua Socket đúng tiến trình.'
+        };
+        moduleGroup.add(sTransport);
+        create3DLabel('📦 Tầng Giao Vận (Server)<br><span class="text-[10px] text-blue-600">Đọc Dst Port &amp; Bóc vỏ</span>', new THREE.Vector3(6.0, 0.55, Z_MAIN + 1.5));
+
+        // Server SOCKET Gate (y = 1.65)
+        const sSocket = this.createSocketGate(6.0, 1.65, Z_MAIN, {
+          infoBadge: 'Cửa SOCKET (Server)',
+          infoTitle: 'Cổng lắng nghe (Port 443 / 3478)',
+          infoDesc: 'Cửa tiếp nhận dữ liệu từ Tầng Giao Vận bàn giao ngược lên tiến trình Messenger Server.'
+        });
+        moduleGroup.add(sSocket.group);
+        this.serverSocketFrame = sSocket.frameMat;
+        create3DLabel('🚪 SOCKET (Port 443)', new THREE.Vector3(6.0, 1.65, Z_MAIN + 1.35), 'badge-orange');
+
+        // Server Application Layer (y = 2.7)
+        const sApp = new THREE.Mesh(
+          new THREE.BoxGeometry(2.5, 1.15, 2.1),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.25 })
+        );
+        sApp.position.set(6.0, 2.7, Z_MAIN);
+        sApp.castShadow = true;
+        sApp.userData = {
+          infoBadge: 'Tầng Ứng dụng (Server)',
+          infoTitle: 'Messenger Server Process',
+          infoDesc: 'Tiến trình máy chủ Messenger nhận tin nhắn nguyên vẹn từ Socket và xử lý chuyển tiếp tới người nhận.'
+        };
+        moduleGroup.add(sApp);
+        this.serverAppBox = sApp;
+
+        this.serverStatusLabel = create3DLabel(
+          '🖥️ Máy chủ Messenger<br><span class="text-[10px] text-emerald-600">IP: 157.240.22.35 • Port 443</span>',
+          new THREE.Vector3(6.0, 3.9, Z_MAIN)
+        );
+
+        this.renderUI();
+        this.renderRightPanel();
+        setLiveMessage('Khởi động: Chọn chế độ Messenger và bấm Bước 1 → 4 (hoặc "Chạy tự động") để xem hành trình từ Bài 2 sang Bài 3!', 'purple');
+      },
+
+      clearTimers() {
+        this.timers.forEach(t => clearTimeout(t));
+        this.timers = [];
+      },
+
+      clearDynamicPackets() {
+        if (this.dataGroup) {
+          moduleGroup.remove(this.dataGroup);
+          this.dataGroup = null;
+          this.dataCore = null;
+          this.dataShell = null;
+        }
+        if (this.dataLabel) {
+          remove3DLabel(this.dataLabel);
+          this.dataLabel = null;
+        }
+        this.anims.forEach(a => {
+          if (a.tempMesh) moduleGroup.remove(a.tempMesh);
+          if (a.tempLabel) remove3DLabel(a.tempLabel);
+        });
+        this.anims = [];
+        if (this.serverAppBox) {
+          this.serverAppBox.material.color.setHex(0x0f172a);
+          this.serverAppBox.material.emissive.setHex(0x000000);
+        }
+        if (this.serverStatusLabel) {
+          const cfg = this.getProtocolConfig();
+          this.serverStatusLabel.el.className = 'label-3d';
+          this.serverStatusLabel.el.innerHTML = `🖥️ Máy chủ Messenger<br><span class="text-[10px] text-emerald-600">IP: 157.240.22.35 • Port ${cfg.dstPort}</span>`;
+        }
+      },
+
+      resetJourney() {
+        this.clearTimers();
+        this.isAutoRunning = false;
+        this.currentStep = 0;
+        this.clearDynamicPackets();
+        this.renderUI();
+        this.renderRightPanel();
+        setLiveMessage('Đã đặt lại hành trình! Bấm Bước 1 để tạo tin nhắn trên Messenger.', 'blue');
+      },
+
+      ensureDataCoreAtClientApp() {
+        if (this.dataGroup) return;
+        const g = new THREE.Group();
+        g.position.set(-6.0, 2.7, 0.5);
+
+        const core = new THREE.Mesh(
+          new THREE.BoxGeometry(0.68, 0.5, 0.5),
+          new THREE.MeshStandardMaterial({ color: 0x8b5cf6, emissive: 0x7c3aed, emissiveIntensity: 0.35, roughness: 0.2 })
+        );
+        core.castShadow = true;
+        g.add(core);
+
+        const cfg = this.getProtocolConfig();
+        const shell = new THREE.Mesh(
+          new THREE.BoxGeometry(1.08, 0.78, 0.78),
+          new THREE.MeshPhysicalMaterial({
+            color: cfg.colorHex,
+            transparent: true,
+            opacity: 0.38,
+            roughness: 0.15,
+            side: THREE.DoubleSide
+          })
+        );
+        // Wireframe edges for crisp encapsulation look
+        const edges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(1.09, 0.79, 0.79)),
+          new THREE.LineBasicMaterial({ color: cfg.colorHex })
+        );
+        shell.add(edges);
+        shell.visible = false;
+        g.add(shell);
+
+        moduleGroup.add(g);
+        this.dataGroup = g;
+        this.dataCore = core;
+        this.dataShell = shell;
+        this.dataLabel = create3DLabel('DATA (TLS)', g, 'badge-purple', new THREE.Vector3(0, 0.65, 0));
+      },
+
+      runStep(stepNum) {
+        const cfg = this.getProtocolConfig();
+        if (stepNum === 1) {
+          this.clearDynamicPackets();
+          this.currentStep = 1;
+          this.ensureDataCoreAtClientApp();
+          this.dataGroup.position.set(-6.0, 2.7, 0.5);
+          this.dataShell.visible = false;
+          this.dataLabel.el.innerHTML = this.mode === 'chat' ? '💬 DATA (TLS)' : '📹 VIDEO DATA';
+          this.dataLabel.el.className = 'label-3d badge-purple';
+          setLiveMessage(`Bước 1 (Bài 2 – App): Messenger tạo thông điệp ${cfg.payloadDesc} tại Tầng Ứng dụng.`, 'purple');
+        } else if (stepNum === 2) {
+          if (this.currentStep < 1) this.ensureDataCoreAtClientApp();
+          this.currentStep = 2;
+          // Spawn DNS query packet going Client -> DNS Server, then response back
+          const qMesh = createPacketMesh(0x38bdf8, 0.34);
+          qMesh.position.set(-5.0, 2.7, 0.5);
+          moduleGroup.add(qMesh);
+          const qLbl = create3DLabel('DNS? edge-chat.messenger.com', qMesh, 'badge-blue', new THREE.Vector3(0, 0.45, 0));
+
+          this.anims.push({
+            tempMesh: qMesh,
+            tempLabel: qLbl,
+            from: new THREE.Vector3(-5.0, 2.7, 0.5),
+            to: new THREE.Vector3(0, 2.0, -4.2),
+            t: 0,
+            speed: 1.05,
+            onDone: () => {
+              this.dnsGlowRing.material.opacity = 0.95;
+              const rMesh = createPacketMesh(0x10b981, 0.34);
+              rMesh.position.set(0, 2.0, -4.2);
+              moduleGroup.add(rMesh);
+              const rLbl = create3DLabel('IP: 157.240.22.35', rMesh, 'badge-green', new THREE.Vector3(0, 0.45, 0));
+              this.anims.push({
+                tempMesh: rMesh,
+                tempLabel: rLbl,
+                from: new THREE.Vector3(0, 2.0, -4.2),
+                to: new THREE.Vector3(-5.0, 2.7, 0.5),
+                t: 0,
+                speed: 1.05,
+                onDone: () => {
+                  this.dnsGlowRing.material.opacity = 0.35;
+                  setLiveMessage('✅ Bước 2 xong: DNS trả về IP 157.240.22.35. Lưu ý: Tin nhắn vẫn đang nằm ở App!', 'green');
+                }
+              });
+            }
+          });
+          setLiveMessage('Bước 2 (Bài 2 – DNS): Hỏi DNS Server để tìm địa chỉ IP của máy chủ Messenger...', 'blue');
+        } else if (stepNum === 3) {
+          if (this.currentStep < 1) this.ensureDataCoreAtClientApp();
+          this.currentStep = 3;
+          this.dataGroup.position.set(-6.0, 2.7, 0.5);
+          this.dataShell.visible = false;
+          this.clientSocketFrame.emissiveIntensity = 1.2;
+
+          // Slide DATA down through SOCKET into Transport Layer
+          this.anims.push({
+            targetObj: this.dataGroup,
+            from: new THREE.Vector3(-6.0, 2.7, 0.5),
+            to: new THREE.Vector3(-6.0, 0.6, 0.5),
+            t: 0,
+            speed: 0.95,
+            onDone: () => {
+              this.clientSocketFrame.emissiveIntensity = 0.45;
+              // Encapsulation! Show Transport Shell
+              this.dataShell.visible = true;
+              this.dataShell.scale.setScalar(1.35);
+              this.dataLabel.el.innerHTML = `${cfg.proto} [${cfg.srcPort}→${cfg.dstPort}]`;
+              this.dataLabel.el.className = `label-3d ${cfg.badge}`;
+              setLiveMessage(`✅ Bước 3 (Ranh giới Socket → Bài 3): Dữ liệu qua cửa Socket xuống Tầng Giao Vận & được bọc vỏ ${cfg.proto} (Port ${cfg.srcPort}→${cfg.dstPort})!`, 'orange');
+            }
+          });
+          setLiveMessage('Bước 3 (Ranh giới Bài 2 → 3): Đẩy dữ liệu qua cửa SOCKET xuống Tầng Giao Vận để đóng gói...', 'orange');
+        } else if (stepNum === 4) {
+          if (this.currentStep < 3) {
+            this.ensureDataCoreAtClientApp();
+            this.dataGroup.position.set(-6.0, 0.6, 0.5);
+            this.dataShell.visible = true;
+            this.dataLabel.el.innerHTML = `${cfg.proto} [${cfg.srcPort}→${cfg.dstPort}]`;
+            this.dataLabel.el.className = `label-3d ${cfg.badge}`;
+          }
+          this.currentStep = 4;
+
+          // Fly through Internet Pipe to Server Transport Layer
+          this.anims.push({
+            targetObj: this.dataGroup,
+            from: new THREE.Vector3(-6.0, 0.6, 0.5),
+            to: new THREE.Vector3(6.0, 0.6, 0.5),
+            t: 0,
+            speed: 0.55,
+            onDone: () => {
+              // Decapsulation at Server Transport Layer
+              this.dataShell.visible = false;
+              this.dataLabel.el.innerHTML = '📦 Bóc vỏ → Giao App';
+              this.dataLabel.el.className = 'label-3d badge-purple';
+              this.serverSocketFrame.emissiveIntensity = 1.2;
+
+              // Move DATA up through Server Socket to Server App
+              this.anims.push({
+                targetObj: this.dataGroup,
+                from: new THREE.Vector3(6.0, 0.6, 0.5),
+                to: new THREE.Vector3(6.0, 2.7, 0.5),
+                t: 0,
+                speed: 0.95,
+                onDone: () => {
+                  this.serverSocketFrame.emissiveIntensity = 0.45;
+                  this.serverAppBox.material.color.setHex(0x10b981);
+                  this.serverAppBox.material.emissive.setHex(0x059669);
+                  this.serverAppBox.material.emissiveIntensity = 0.3;
+                  this.serverStatusLabel.el.className = 'label-3d badge-green';
+                  this.serverStatusLabel.el.innerHTML = `${cfg.serverDoneText} (Port ${cfg.dstPort})`;
+
+                  if (this.mode === 'chat') {
+                    // Send TCP ACK back to Client
+                    const ackMesh = createPacketMesh(0x10b981, 0.3);
+                    ackMesh.position.set(5.4, 0.6, 0.5);
+                    moduleGroup.add(ackMesh);
+                    const ackLbl = create3DLabel('TCP ACK ✓', ackMesh, 'badge-green', new THREE.Vector3(0, 0.45, 0));
+                    this.anims.push({
+                      tempMesh: ackMesh,
+                      tempLabel: ackLbl,
+                      from: new THREE.Vector3(5.4, 0.6, 0.5),
+                      to: new THREE.Vector3(-5.4, 0.6, 0.5),
+                      t: 0,
+                      speed: 0.75,
+                      onDone: () => {
+                        setLiveMessage('✅ Hoàn tất! Máy chủ Messenger đã nhận tin nhắn qua Port 443 và gửi TCP ACK xác nhận về Client.', 'green');
+                      }
+                    });
+                  } else {
+                    setLiveMessage('⚡ Hoàn tất! Khung hình Video UDP đã tới máy chủ qua Port 3478 và hiển thị tức thì (không chờ ACK).', 'green');
+                  }
+                }
+              });
+            }
+          });
+          setLiveMessage(`Bước 4 (Bài 3 – Vận chuyển): Gói ${cfg.proto} bay qua Internet tới Tầng Giao Vận máy chủ, bóc vỏ và đi qua Socket lên App!`, 'blue');
+        }
+
+        this.renderUI();
+        this.renderRightPanel();
+      },
+
+      runAutoJourney() {
+        this.resetJourney();
+        this.isAutoRunning = true;
+        this.runStep(1);
+        this.timers.push(setTimeout(() => { if (activeModuleId === 0) this.runStep(2); }, 1500));
+        this.timers.push(setTimeout(() => { if (activeModuleId === 0) this.runStep(3); }, 3900));
+        this.timers.push(setTimeout(() => {
+          if (activeModuleId === 0) {
+            this.runStep(4);
+            this.isAutoRunning = false;
+            this.renderUI();
+          }
+        }, 6200));
+      },
+
+      renderUI() {
+        const cfg = this.getProtocolConfig();
+        controlPanel.innerHTML = `
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h2 class="text-sm font-extrabold text-slate-800">Nối Bài 2 → Bài 3</h2>
+            <span class="text-[11px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-lg">Messenger Demo</span>
+          </div>
+
+          <!-- Chọn hành động Messenger -->
+          <div class="space-y-1.5">
+            <p class="text-xs font-bold text-slate-600">1. Chọn hành động trên Messenger:</p>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="m0-mode-chat" class="py-2 px-2 rounded-xl text-xs font-bold border transition ${this.mode === 'chat' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+                💬 Nhắn tin chữ<br><span class="text-[10px] font-medium opacity-90">TCP • Port 443</span>
+              </button>
+              <button id="m0-mode-video" class="py-2 px-2 rounded-xl text-xs font-bold border transition ${this.mode === 'video' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+                📹 Gọi Video<br><span class="text-[10px] font-medium opacity-90">UDP • Port 3478</span>
+              </button>
+            </div>
+            ${this.mode === 'chat' ? `
+              <input id="m0-msg-input" type="text" value="${this.messageText.replace(/"/g, '&quot;')}" placeholder="Nhập tin nhắn Messenger..." class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-slate-50 focus:outline-none focus:border-blue-500" />
+            ` : `
+              <div class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-100 text-[11px] text-emerald-700 font-medium">
+                🎥 Đang chọn luồng Video Live 30fps (ưu tiên tốc độ UDP).
+              </div>
+            `}
+          </div>
+
+          <!-- 4 bước hành trình -->
+          <div class="space-y-1.5 pt-2 border-t border-slate-100">
+            <p class="text-xs font-bold text-slate-600">2. Thực hiện từng bước (1 → 4):</p>
+            <button data-step="1" class="m0-step-btn w-full text-left px-3 py-2 rounded-xl text-xs font-bold border transition ${this.currentStep === 1 ? 'bg-purple-600 text-white border-purple-600' : 'bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100'}">
+              Bước 1 (Bài 2 – App): Tạo thông điệp
+            </button>
+            <button data-step="2" class="m0-step-btn w-full text-left px-3 py-2 rounded-xl text-xs font-bold border transition ${this.currentStep === 2 ? 'bg-sky-600 text-white border-sky-600' : 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'}">
+              Bước 2 (Bài 2 – DNS): Tra IP máy chủ
+            </button>
+            <button data-step="3" class="m0-step-btn w-full text-left px-3 py-2 rounded-xl text-xs font-bold border transition ${this.currentStep === 3 ? 'bg-orange-500 text-white border-orange-500' : 'bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100'}">
+              Bước 3 (Socket → Bài 3): Đóng gói ${cfg.proto}
+            </button>
+            <button data-step="4" class="m0-step-btn w-full text-left px-3 py-2 rounded-xl text-xs font-bold border transition ${this.currentStep === 4 ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'}">
+              Bước 4 (Bài 3): Vận chuyển tới Server
+            </button>
+          </div>
+
+          <!-- Auto & Reset -->
+          <div class="flex gap-1.5 pt-1">
+            <button id="m0-auto" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition shadow-sm">
+              ▶️ Chạy tự động cả hành trình
+            </button>
+            <button id="m0-reset" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition" title="Làm lại">
+              ↺
+            </button>
+          </div>
+
+          <!-- Next Module CTA -->
+          <div class="pt-2 border-t border-slate-100">
+            <button id="m0-goto-m1" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold transition shadow-md">
+              Tiếp sang Phần 1: IP, Port &amp; Ghép kênh →
+            </button>
+          </div>
+        `;
+
+        // Bindings
+        document.getElementById('m0-mode-chat').addEventListener('click', () => {
+          this.mode = 'chat';
+          this.resetJourney();
+        });
+        document.getElementById('m0-mode-video').addEventListener('click', () => {
+          this.mode = 'video';
+          this.resetJourney();
+        });
+        const msgInput = document.getElementById('m0-msg-input');
+        if (msgInput) {
+          msgInput.addEventListener('input', (e) => {
+            this.messageText = e.target.value;
+            this.renderRightPanel();
+          });
+        }
+        controlPanel.querySelectorAll('.m0-step-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.clearTimers();
+            this.isAutoRunning = false;
+            this.runStep(+btn.dataset.step);
+          });
+        });
+        document.getElementById('m0-auto').addEventListener('click', () => this.runAutoJourney());
+        document.getElementById('m0-reset').addEventListener('click', () => this.resetJourney());
+        document.getElementById('m0-goto-m1').addEventListener('click', () => switchModule(1, true));
+      },
+
+      renderRightPanel() {
+        const cfg = this.getProtocolConfig();
+        const s = this.currentStep;
+        rightPanel.classList.remove('hidden');
+
+        let packetHtml = '';
+        if (s === 0) {
+          packetHtml = `
+            <div class="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">
+              Chưa có gói tin nào được tạo.<br>Hãy bấm <b>Bước 1</b> hoặc <b>Chạy tự động</b>!
+            </div>
+          `;
+        } else if (s === 1) {
+          packetHtml = `
+            <div class="p-3 rounded-xl bg-purple-50 border-2 border-purple-400">
+              <div class="text-[10px] font-extrabold uppercase text-purple-600 mb-1">App Payload (Bài 2)</div>
+              <div class="text-xs font-mono font-bold text-purple-900 break-words">${cfg.payloadDesc}</div>
+            </div>
+          `;
+        } else if (s === 2) {
+          packetHtml = `
+            <div class="space-y-2">
+              <div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center justify-between">
+                <span>🎯 Đích (nhờ DNS):</span>
+                <span class="font-mono">157.240.22.35</span>
+              </div>
+              <div class="p-3 rounded-xl bg-purple-50 border-2 border-purple-400">
+                <div class="text-[10px] font-extrabold uppercase text-purple-600 mb-1">App Payload (Đang ở App)</div>
+                <div class="text-xs font-mono font-bold text-purple-900 break-words">${cfg.payloadDesc}</div>
+              </div>
+            </div>
+          `;
+        } else if (s === 3) {
+          const isTcp = this.mode === 'chat';
+          packetHtml = `
+            <div class="p-2.5 rounded-2xl ${isTcp ? 'bg-blue-50 border-2 border-blue-500' : 'bg-emerald-50 border-2 border-emerald-500'} space-y-2">
+              <div class="text-[10px] font-extrabold uppercase ${isTcp ? 'text-blue-700' : 'text-emerald-700'}">
+                📦 Transport Header (Bài 3 – Đóng gói)
+              </div>
+              <div class="grid grid-cols-2 gap-1 text-[11px] font-mono font-bold">
+                <div class="bg-white/90 px-2 py-1 rounded-lg border border-slate-200">Proto: ${cfg.proto}</div>
+                <div class="bg-white/90 px-2 py-1 rounded-lg border border-slate-200">${isTcp ? 'Seq=1' : 'No ACK'}</div>
+                <div class="bg-white/90 px-2 py-1 rounded-lg border border-slate-200 col-span-2 text-center">
+                  Src: ${cfg.srcPort} → Dst: ${cfg.dstPort}
+                </div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-purple-100 border border-purple-300">
+                <div class="text-[10px] font-bold uppercase text-purple-700">App Payload (Được bọc bên trong)</div>
+                <div class="text-xs font-mono font-semibold text-purple-900 break-words">${cfg.payloadDesc}</div>
+              </div>
+            </div>
+          `;
+        } else if (s === 4) {
+          packetHtml = `
+            <div class="space-y-2">
+              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-xs text-emerald-900">
+                <div class="font-extrabold">🖥️ Server đã bóc vỏ &amp; giao đúng App!</div>
+                <div class="text-[11px] mt-0.5">Đọc <b>Dst Port = ${cfg.dstPort}</b> → Chuyển qua Socket lên tiến trình Messenger Server.</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-purple-50 border border-purple-300">
+                <div class="text-[10px] font-bold uppercase text-purple-600">Nội dung nhận được:</div>
+                <div class="text-xs font-mono font-bold text-purple-900 break-words">${cfg.payloadDesc}</div>
+              </div>
+              <div class="p-2 rounded-xl bg-blue-50 border border-blue-200 text-center text-xs font-extrabold text-blue-700">
+                Trạng thái: ${cfg.ackText}
+              </div>
+            </div>
+          `;
+        }
+
+        rightPanel.innerHTML = `
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-2.5">
+            <h3 class="text-xs font-extrabold uppercase text-slate-800">📦 Soi gói tin (Encapsulation)</h3>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Bước ${s}/4</span>
+          </div>
+
+          ${packetHtml}
+
+          <div class="mt-3 pt-3 border-t border-slate-100 space-y-2">
+            <div class="p-2.5 rounded-xl bg-purple-50 border border-purple-100">
+              <div class="text-[11px] font-extrabold text-purple-800">🟣 Bài 2 (Tầng Ứng dụng)</div>
+              <p class="text-[11px] text-slate-600 mt-0.5">Tạo dữ liệu + Tra DNS tìm IP + Đẩy ra cửa <b>Socket</b>.</p>
+            </div>
+            <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-100">
+              <div class="text-[11px] font-extrabold text-blue-800">🔵 Bài 3 (Tầng Giao Vận)</div>
+              <p class="text-[11px] text-slate-600 mt-0.5">Gắn <b>Port</b> (đúng App) + Chọn <b>TCP/UDP</b> + Chở dữ liệu giữa 2 tiến trình.</p>
+            </div>
+          </div>
+        `;
+      },
+
+      update(dt) {
+        // Gentle scale settle for encapsulation shell
+        if (this.dataShell && this.dataShell.visible && this.dataShell.scale.x > 1.005) {
+          this.dataShell.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 8));
+        }
+
+        for (let i = this.anims.length - 1; i >= 0; i--) {
+          const a = this.anims[i];
+          a.t += dt * a.speed;
+          const obj = a.targetObj || a.tempMesh;
+          if (obj) {
+            obj.position.lerpVectors(a.from, a.to, Math.min(1, a.t));
+          }
+          if (a.t >= 1) {
+            if (a.tempMesh) moduleGroup.remove(a.tempMesh);
+            if (a.tempLabel) remove3DLabel(a.tempLabel);
+            this.anims.splice(i, 1);
+            if (a.onDone) a.onDone();
+          }
+        }
+      },
+
+      cleanup() {
+        this.clearTimers();
+        this.clearDynamicPackets();
+        this.isAutoRunning = false;
+        this.dnsServer = null;
+        this.dnsGlowRing = null;
+        this.clientSocketFrame = null;
+        this.serverSocketFrame = null;
+        this.serverStatusLabel = null;
+        this.serverAppBox = null;
+      }
+    };
 
     /*************************************************************************
      * MODULE 1: IP, PORT & MULTIPLEXING / DEMULTIPLEXING
@@ -957,23 +1673,19 @@
 
           p.t += dt * 0.34;
           if (p.t < 0.25) {
-            // App cube -> Pipe entrance (-3.1, 1.3, 0)
             const k = p.t / 0.25;
             p.mesh.position.lerpVectors(p.startPos, new THREE.Vector3(-3.1, 1.3, 0), k);
           } else if (p.t < 0.72) {
-            // Inside Internet Pipe
             const k = (p.t - 0.25) / 0.47;
             p.mesh.position.set(-3.1 + k * 6.2, 1.3, 0);
           } else if (p.t < 1.0) {
             if (p.noPort) {
-              // Stuck at building door!
               p.mesh.position.set(3.8, 1.3, 0);
               p.stuck = true;
               p.label.el.innerHTML = '❓ Giao phòng nào?';
               p.label.el.className = 'label-3d badge-red';
               continue;
             }
-            // Pipe exit -> Target Room
             const k = (p.t - 0.72) / 0.28;
             p.mesh.position.lerpVectors(new THREE.Vector3(3.1, 1.3, 0), p.endPos, k);
           } else {
@@ -1045,7 +1757,6 @@
 
       init() {
         this.simObjects = [];
-        // Sender & Receiver
         const sender = createLaptop(-7.2, 0, 0, {
           infoBadge: 'Máy gửi',
           infoTitle: 'Client (Ứng dụng gửi)',
@@ -1205,7 +1916,6 @@
           }
         }
         if (runTcp) {
-          // Handshake delay first (0.9s)
           this.spawnLanePacket('TCP_HS', 0, 0, false, false);
           for (let n = 1; n <= 5; n++) {
             const delay = 1.0 + (n - 1) * 0.75 + (n > 3 && this.dropPacket3 ? 1.4 : 0);
@@ -1220,7 +1930,6 @@
           'blue'
         );
 
-        // Show summary after animation
         setTimeout(() => {
           if (activeModuleId !== 2) return;
           let html = '';
@@ -1274,7 +1983,6 @@
           o.t += dt * speed;
           o.mesh.position.x = -5.6 + o.t * 11.2;
 
-          // Drop mid-way
           if (o.willDrop && !o.dropped && o.t >= 0.48) {
             o.dropped = true;
             o.mesh.material.color.setHex(0xef4444);
@@ -1301,7 +2009,6 @@
           if (o.t >= 1) {
             if (o.type === 'TCP' && !o.ackSent) {
               o.ackSent = true;
-              // Spawn small green ACK returning
               const ackMesh = createPacketMesh(0x10b981, 0.26);
               ackMesh.position.set(5.6, 0.95, -2.2);
               moduleGroup.add(ackMesh);
@@ -1326,7 +2033,7 @@
     const Module3 = {
       connected: false,
       dropMid: false,
-      timeoutMode: 'good', // 'short' | 'good' | 'long'
+      timeoutMode: 'good',
       slots: [],
       packets: [],
       statusLight: null,
@@ -1344,7 +2051,6 @@
         this.slots = [];
         this.timerActive = false;
 
-        // Client Laptop
         const client = createLaptop(-6.5, 0, 0, {
           infoBadge: 'Client (Sender)',
           infoTitle: 'Máy gửi – Báo cáo cuối kỳ.docx (300 bytes)',
@@ -1353,7 +2059,6 @@
         moduleGroup.add(client);
         create3DLabel('💻 Client (Sender)<br><span class="text-[10px] text-slate-500">File: 300 bytes</span>', new THREE.Vector3(-6.5, 2.7, 0));
 
-        // 3D Bridge
         const bridge = new THREE.Mesh(
           new THREE.BoxGeometry(9.6, 0.16, 2.0),
           new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 })
@@ -1362,7 +2067,6 @@
         bridge.receiveShadow = true;
         moduleGroup.add(bridge);
 
-        // Connection Status Lamp
         const lamp = new THREE.Mesh(
           new THREE.SphereGeometry(0.28, 16, 16),
           new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x000000 })
@@ -1372,7 +2076,6 @@
         this.statusLight = lamp;
         this.clockLabel = create3DLabel('🔴 Chưa kết nối TCP', new THREE.Vector3(0, 3.25, 0));
 
-        // Server + 3 Assembly Slots
         const server = createServerRack(6.5, 0, 0, {
           infoBadge: 'Server (Receiver)',
           infoTitle: 'Máy nhận & Bộ lắp ghép dữ liệu',
@@ -1495,7 +2198,6 @@
 
       runDataTransfer() {
         this.clearPackets();
-        // Reset slots
         this.slots.forEach((s) => {
           s.filled = false;
           s.missingAlert = false;
@@ -1507,26 +2209,22 @@
 
         setLiveMessage('Đang gửi 3 đoạn TCP Segment: 1–100, 101–200, 201–300...', 'blue');
 
-        // Segment 1: 1-100
         this.spawnPacket(1, 'Seq: 1–100', 0x2563eb, 'badge-blue', 0, () => {
           this.fillSlot(0);
           this.spawnPacket(-1, 'Ack: 101', 0x10b981, 'badge-green', 0.05);
         });
 
-        // If Timeout is too short, send premature duplicate of 1-100!
         if (this.timeoutMode === 'short') {
           this.spawnPacket(1, '⚠️ Bản sao dư thừa (1–100)', 0xef4444, 'badge-red', 0.75, () => {
             setLiveMessage('⚠️ Timeout quá ngắn! Sender gửi lại bản sao 1–100 không cần thiết dù gói gốc đang tới.', 'red');
           });
         }
 
-        // Segment 2: 101-200
         this.spawnPacket(1, 'Seq: 101–200', 0xf97316, 'badge-orange', 0.9, () => {
           this.fillSlot(1);
           this.spawnPacket(-1, 'Ack: 201', 0x10b981, 'badge-green', 0.05);
         }, this.dropMid);
 
-        // Segment 3: 201-300
         this.spawnPacket(1, 'Seq: 201–300', 0x2563eb, 'badge-blue', 1.7, () => {
           this.fillSlot(2);
           if (this.dropMid && !this.slots[1].filled) {
@@ -1544,7 +2242,6 @@
               'red'
             );
 
-            // Retransmit after timeout
             this.spawnPacket(1, '🔄 Gửi lại 101–200', 0xf97316, 'badge-orange', waitSec, () => {
               this.fillSlot(1);
               this.clockLabel.el.innerHTML = '🟢 Đã khôi phục đủ 300 bytes!';
@@ -1618,20 +2315,18 @@
      * MODULE 4: FLOW CONTROL VS CONGESTION CONTROL
      *************************************************************************/
     const Module4 = {
-      subMode: 'flow', // 'flow' | 'congestion'
-      // Flow Control state
+      subMode: 'flow',
       sendRate: 70,
       appRate: 35,
       flowControlOn: true,
-      bufferLevel: 0.35, // 0..1.15
+      bufferLevel: 0.35,
       waterMesh: null,
       valveMesh: null,
       bufferLabel: null,
       drops: [],
-      // Congestion Control state
       trafficLoad: 75,
       congestionControlOn: true,
-      queueLevel: 0.3, // 0..1.1
+      queueLevel: 0.3,
       queueBlocks: [],
       routerLabel: null,
       cwndVal: 10,
@@ -1659,7 +2354,6 @@
         this.clearSubScene();
 
         if (this.subMode === 'flow') {
-          // --- MODE A: FLOW CONTROL (Water Tank -> Valve -> Glass Jar Buffer) ---
           const tank = new THREE.Mesh(
             new THREE.CylinderGeometry(1.8, 1.8, 3.6, 24),
             new THREE.MeshPhysicalMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.45, roughness: 0.1 })
@@ -1673,7 +2367,6 @@
           moduleGroup.add(tank);
           create3DLabel('🛢️ Bình lớn (Sender)', new THREE.Vector3(-4.8, 4.3, 0), 'badge-blue');
 
-          // Pipe + Valve (rwnd)
           const pipe = new THREE.Mesh(
             new THREE.CylinderGeometry(0.28, 0.28, 5.2, 16),
             new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5 })
@@ -1696,7 +2389,6 @@
           this.valveMesh = valve;
           create3DLabel('🔧 Van điều tiết (Window rwnd)', new THREE.Vector3(-0.6, 4.3, 0), 'badge-orange');
 
-          // Glass Jar (Receive Buffer)
           const jar = new THREE.Mesh(
             new THREE.CylinderGeometry(1.3, 1.3, 3.0, 24, 1, true),
             new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide })
@@ -1709,7 +2401,6 @@
           };
           moduleGroup.add(jar);
 
-          // Red Danger Ring at 80%
           const dangerRing = new THREE.Mesh(
             new THREE.TorusGeometry(1.32, 0.04, 8, 32),
             new THREE.MeshBasicMaterial({ color: 0xef4444 })
@@ -1718,7 +2409,6 @@
           dangerRing.position.set(2.4, 2.4, 0);
           moduleGroup.add(dangerRing);
 
-          // Water inside Jar
           const water = new THREE.Mesh(
             new THREE.CylinderGeometry(1.22, 1.22, 2.9, 24),
             new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.85 })
@@ -1728,7 +2418,6 @@
           this.waterMesh = water;
           this.bufferLabel = create3DLabel('Bộ đệm: 35% (An toàn)', new THREE.Vector3(2.4, 3.6, 0), 'badge-green');
 
-          // App Receiver Block
           const appBox = new THREE.Mesh(
             new THREE.BoxGeometry(1.6, 1.6, 1.6),
             new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.4 })
@@ -1739,7 +2428,6 @@
 
           setLiveMessage('Chế độ Flow Control: Kéo tốc độ gửi cao hơn tốc độ App để xem bộ đệm dâng lên và van rwnd phản ứng!', 'blue');
         } else {
-          // --- MODE B: CONGESTION CONTROL (Router Bottleneck) ---
           const sender = createLaptop(-6.8, 0, 0);
           moduleGroup.add(sender);
           create3DLabel('💻 Sender (Khỏe mạnh)', new THREE.Vector3(-6.8, 2.6, 0), 'badge-blue');
@@ -1748,7 +2436,6 @@
           moduleGroup.add(receiver);
           create3DLabel('🖥️ Receiver (Khỏe mạnh)', new THREE.Vector3(6.8, 4.0, 0), 'badge-green');
 
-          // Wide road -> Narrow Bottleneck -> Wide road
           const roadL = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.15, 2.6), new THREE.MeshStandardMaterial({ color: 0xcbd5e1 }));
           roadL.position.set(-3.6, 0.07, 0);
           moduleGroup.add(roadL);
@@ -1761,7 +2448,6 @@
           roadR.position.set(3.6, 0.07, 0);
           moduleGroup.add(roadR);
 
-          // Bottleneck Router
           const router = createRouterMesh(0, 0.15, -1.6, {
             infoBadge: 'Nút cổ chai (Bottleneck)',
             infoTitle: 'Router ở giữa mạng',
@@ -1770,7 +2456,6 @@
           moduleGroup.add(router);
           this.routerLabel = create3DLabel('🚦 Router: Thông thoáng', new THREE.Vector3(0, 2.1, -1.6), 'badge-green');
 
-          // 8 Queue Slot Blocks on bottleneck
           for (let i = 0; i < 8; i++) {
             const qb = new THREE.Mesh(
               new THREE.BoxGeometry(0.35, 0.35, 0.7),
@@ -1936,11 +2621,10 @@
             this.bufferLabel.el.className = 'label-3d badge-green';
           }
         } else {
-          // Congestion Control simulation
           const capacity = 50;
           let effLoad = this.trafficLoad;
           if (this.congestionControlOn && this.queueLevel > 0.78) {
-            effLoad = 28; // Cut cwnd in half
+            effLoad = 28;
           }
           const delta = (effLoad - capacity) * 0.006 * dt;
           this.queueLevel = Math.max(0.1, Math.min(1.05, this.queueLevel + delta));
@@ -1976,7 +2660,7 @@
      * MODULE 5: WIRESHARK, QUIC/HTTP/3 & LESSON 4 PREVIEW (IP & ROUTING)
      *************************************************************************/
     const Module5 = {
-      wsTab: 'tcp', // 'tcp' | 'quic'
+      wsTab: 'tcp',
       routingPreview: false,
       activeRowIdx: -1,
       animPackets: [],
@@ -2029,7 +2713,6 @@
         create3DLabel('🖥️ Server<br><span class="text-[10px] text-emerald-600">93.184.216.34</span>', new THREE.Vector3(6.8, 4.1, 0));
 
         if (!this.routingPreview) {
-          // Simple direct link for Wireshark observation
           const link = new THREE.Mesh(
             new THREE.CylinderGeometry(0.12, 0.12, 11.2, 12),
             new THREE.MeshStandardMaterial({ color: 0x94a3b8 })
@@ -2039,7 +2722,6 @@
           moduleGroup.add(link);
           setLiveMessage('Click vào từng dòng gói tin trong bảng Wireshark bên dưới để xem gói tin bay trong 3D!', 'blue');
         } else {
-          // Lesson 4 Preview: 6 Routers (R1 -> R2 -> R5 -> R6 and R1 -> R3 -> R4 -> R6)
           const rCoords = {
             R1: new THREE.Vector3(-3.8, 0, 0),
             R2: new THREE.Vector3(-1.2, 0, -2.6),
@@ -2059,7 +2741,6 @@
             create3DLabel(name, new THREE.Vector3(pos.x, 1.45, pos.z), 'badge-blue');
           });
 
-          // Draw links
           const edges = [
             ['R1', 'R2'], ['R2', 'R5'], ['R5', 'R6'],
             ['R1', 'R3'], ['R3', 'R4'], ['R4', 'R6'],
@@ -2074,7 +2755,6 @@
             moduleGroup.add(line);
           });
 
-          // Spawn continuous routing packets
           this.spawnRoutingPacket([new THREE.Vector3(-6.2, 0.7, 0), rCoords.R1, rCoords.R2, rCoords.R5, rCoords.R6, new THREE.Vector3(6.2, 0.7, 0)], 0x2563eb);
           this.spawnRoutingPacket([new THREE.Vector3(-6.2, 0.7, 0), rCoords.R1, rCoords.R3, rCoords.R4, rCoords.R6, new THREE.Vector3(6.2, 0.7, 0)], 0x10b981);
 
@@ -2240,7 +2920,7 @@
     /*************************************************************************
      * MODULE SWITCHER & MAIN ANIMATION LOOP
      *************************************************************************/
-    const MODULES = { 1: Module1, 2: Module2, 3: Module3, 4: Module4, 5: Module5 };
+    const MODULES = { 0: Module0, 1: Module1, 2: Module2, 3: Module3, 4: Module4, 5: Module5 };
 
     function switchModule(modId, showGuide = true) {
       if (activeModule && activeModule.cleanup) {
@@ -2317,9 +2997,9 @@
       renderer.render(scene, camera);
     }
 
-    // Boot on Window Load
+    // Boot on Window Load -> Mở mặc định Module 0
     window.onload = function () {
-      switchModule(1, true);
+      switchModule(0, true);
       animate();
     };
   </script>
