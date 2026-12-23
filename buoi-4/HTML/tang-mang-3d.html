@@ -1,0 +1,2048 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bài 4: Tầng Mạng (Network Layer / Internet) – Mô phỏng 3D | ĐH Đại Nam</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * { box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(180deg, #f0f4f8 0%, #e2e8f0 100%);
+      color: #0f172a; user-select: none;
+    }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    #labels-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+
+    .label-3d {
+      position: absolute; transform: translate(-50%, -50%);
+      background: rgba(255, 255, 255, 0.94); border: 1px solid rgba(148, 163, 184, 0.55);
+      border-radius: 9px; padding: 2px 7px; font-size: 10.5px; font-weight: 600; color: #1e293b;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08); white-space: nowrap;
+      transition: opacity 0.15s ease; backdrop-filter: blur(4px); line-height: 1.25; text-align: center;
+    }
+    .label-3d.badge-purple { background: #8b5cf6; color: #fff; border-color: #7c3aed; }
+    .label-3d.badge-teal { background: #0d9488; color: #fff; border-color: #0f766e; }
+    .label-3d.badge-blue { background: #2563eb; color: #fff; border-color: #1d4ed8; }
+    .label-3d.badge-orange { background: #f97316; color: #fff; border-color: #ea580c; }
+    .label-3d.badge-green { background: #10b981; color: #fff; border-color: #059669; }
+    .label-3d.badge-cyan { background: #06b6d4; color: #fff; border-color: #0891b2; }
+    .label-3d.badge-red { background: #ef4444; color: #fff; border-color: #dc2626; }
+    .label-3d.badge-slate { background: #334155; color: #fff; border-color: #1e293b; }
+    .label-3d.port-lbl { font-size: 9.5px; padding: 1.5px 5px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(255,255,255,0.92); border-color: #94a3b8; }
+
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(12px);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      box-shadow: 0 10px 28px -6px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .nav-btn.active { background: #2563eb; color: #fff; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28); }
+    .speed-btn.active { background: #0f172a; color: #fff; }
+    .sub-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+
+    #left-wrapper, #right-wrapper { transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1); }
+    #left-wrapper.collapsed { transform: translateX(calc(-100% - 14px)); }
+    #right-wrapper.collapsed { transform: translateX(calc(100% + 14px)); }
+
+    .rt-row { cursor: pointer; transition: background 0.12s ease, transform 0.12s ease; }
+    .rt-row:hover { background: #e0f2fe !important; }
+    .rt-row.rt-active { background: #cffafe !important; outline: 1.5px solid #06b6d4; font-weight: 700; }
+    .rt-row.rt-scan { background: #fef3c7 !important; outline: 1.5px solid #f59e0b; }
+    .rt-row.rt-win { background: #d1fae5 !important; outline: 2px solid #10b981; font-weight: 800; }
+
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(37, 99, 235, 0); }
+    }
+    .pulse-hi { animation: pulseRing 1.1s ease-in-out 2; }
+  </style>
+</head>
+<body>
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Projected HTML Labels Layer -->
+  <div id="labels-layer"></div>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="fixed top-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center justify-between gap-2 glass-panel rounded-2xl px-3.5 py-2">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white font-extrabold text-sm shadow-md">
+        DNU
+      </div>
+      <div>
+        <h1 class="text-sm font-extrabold text-slate-800 leading-tight">
+          Bài 4: Tầng Mạng <span class="text-blue-600">(Network Layer)</span>
+        </h1>
+        <p class="text-[10px] text-slate-500 font-medium">Mạng máy tính • Trường Đại học Đại Nam • GV: Nguyễn Văn Nhân</p>
+      </div>
+    </div>
+
+    <!-- 6 Module Tabs -->
+    <nav class="flex items-center gap-1 overflow-x-auto max-w-full py-0.5 no-scrollbar" id="module-nav">
+      <button data-mod="0" class="nav-btn active px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">0. Nối Bài 2→3→4</button>
+      <button data-mod="1" class="nav-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">1. IPv4 &amp; Subnet</button>
+      <button data-mod="2" class="nav-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">2. Default Gateway</button>
+      <button data-mod="3" class="nav-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">3. Định tuyến (Routing)</button>
+      <button data-mod="4" class="nav-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">4. DHCP, NAT &amp; IPv6</button>
+      <button data-mod="5" class="nav-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition whitespace-nowrap">5. Tổng hợp &amp; Bài 5</button>
+    </nav>
+
+    <!-- Global Controls -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex items-center bg-slate-100 rounded-xl p-0.5 border border-slate-200" title="Tốc độ hoạt ảnh">
+        <button data-spd="0.5" class="speed-btn px-1.5 py-1 rounded-lg text-[10px] font-bold text-slate-600 transition">0.5x</button>
+        <button data-spd="1" class="speed-btn active px-1.5 py-1 rounded-lg text-[10px] font-bold text-slate-600 transition">1x</button>
+        <button data-spd="1.5" class="speed-btn px-1.5 py-1 rounded-lg text-[10px] font-bold text-slate-600 transition">1.5x</button>
+      </div>
+      <button id="btn-toggle-left" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold transition" title="Thu gọn / Mở panel trái">🎛️</button>
+      <button id="btn-toggle-right" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold transition" title="Thu gọn / Mở panel phải">📋</button>
+      <button id="btn-guide" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold transition flex items-center gap-1">
+        <span>💡</span> <span class="hidden xl:inline">Hướng dẫn</span>
+      </button>
+      <button id="btn-pause" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold transition" title="Tạm dừng / Tiếp tục">⏸️</button>
+      <button id="btn-reset-cam" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold transition" title="Đặt lại góc nhìn 3D">🎥 Reset</button>
+    </div>
+  </header>
+
+  <!-- LEFT CONTROL PANEL -->
+  <div id="left-wrapper" class="fixed top-[72px] left-2.5 z-20 flex items-start">
+    <aside id="control-panel" class="w-[310px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-134px)] overflow-y-auto glass-panel rounded-2xl p-3.5 space-y-2.5"></aside>
+  </div>
+
+  <!-- RIGHT ANALYSIS PANEL -->
+  <div id="right-wrapper" class="fixed top-[72px] right-2.5 z-20 flex items-start">
+    <aside id="right-panel" class="w-[330px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-134px)] overflow-y-auto glass-panel rounded-2xl p-3.5 space-y-2.5"></aside>
+  </div>
+
+  <!-- LIVE OBSERVATION BANNER -->
+  <div id="live-banner" class="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-full px-4 py-2 flex items-center gap-2.5 max-w-[94vw] shadow-lg border-blue-200">
+    <span class="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse shrink-0" id="live-dot"></span>
+    <p id="live-text" class="text-xs sm:text-[13px] font-semibold text-slate-700 truncate">
+      Chào mừng bạn đến với mô phỏng 3D Tầng Mạng (Network Layer)!
+    </p>
+  </div>
+
+  <!-- RAYCASTER CLICK TOOLTIP -->
+  <div id="object-tooltip" class="fixed z-30 hidden glass-panel rounded-2xl p-3.5 w-72 border-blue-200 shadow-xl">
+    <div class="flex items-start justify-between gap-2 mb-1">
+      <span id="obj-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-blue-100 text-blue-700">Thành phần 3D</span>
+      <button id="close-obj-tooltip" class="text-slate-400 hover:text-slate-600 text-sm font-bold leading-none">✕</button>
+    </div>
+    <h3 id="obj-title" class="text-sm font-bold text-slate-800 mb-1">Tiêu đề</h3>
+    <div id="obj-desc" class="text-xs text-slate-600 leading-relaxed space-y-0.5">Mô tả</div>
+  </div>
+
+  <!-- GUIDE MODAL -->
+  <div id="guide-modal" class="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-4 flex items-center justify-between text-white">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl" id="guide-icon">🔗</span>
+          <div>
+            <p class="text-[11px] uppercase tracking-wider font-semibold text-blue-100" id="guide-subtitle">Khởi động</p>
+            <h2 class="text-base sm:text-lg font-extrabold leading-tight" id="guide-title">Nối Bài 2 → 3 → 4</h2>
+          </div>
+        </div>
+        <button id="btn-close-guide-x" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white font-bold transition">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="p-3 rounded-2xl bg-orange-50 border border-orange-100">
+          <h3 class="text-xs font-extrabold uppercase tracking-wide text-orange-600 mb-1">🌍 1. Bối cảnh thực tế</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed" id="guide-context"></p>
+        </div>
+        <div class="p-3 rounded-2xl bg-blue-50 border border-blue-100">
+          <h3 class="text-xs font-extrabold uppercase tracking-wide text-blue-600 mb-1">🖱️ 2. Thao tác cần làm</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed" id="guide-actions"></p>
+        </div>
+        <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-100">
+          <h3 class="text-xs font-extrabold uppercase tracking-wide text-emerald-700 mb-1">🎯 3. Ý nghĩa rút ra</h3>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed" id="guide-meaning"></p>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <label class="flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
+          <input type="checkbox" id="chk-skip-guide" class="rounded border-slate-300 text-blue-600" />
+          Không tự mở lại khi chuyển phần
+        </label>
+        <button id="btn-start-exp" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-md transition">
+          Bắt đầu trải nghiệm →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION SCRIPT -->
+  <script>
+    /*************************************************************************
+     * 1. CORE 3D ENGINE, LABELS, RAYCASTER, TIMERS & GLOBAL STATE
+     *************************************************************************/
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+    const controlPanel = document.getElementById('control-panel');
+    const rightPanel = document.getElementById('right-panel');
+    const leftWrapper = document.getElementById('left-wrapper');
+    const rightWrapper = document.getElementById('right-wrapper');
+    const liveText = document.getElementById('live-text');
+    const liveDot = document.getElementById('live-dot');
+
+    // Scene & Fog (Light Academic Theme)
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf0f4f8);
+    scene.fog = new THREE.Fog(0xf0f4f8, 34, 80);
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 180);
+    camera.position.set(0, 7.5, 20.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.minDistance = 4.5;
+    controls.maxDistance = 48;
+
+    // Studio Lighting
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.88);
+    hemiLight.position.set(0, 26, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.72);
+    dirLight.position.set(12, 24, 15);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 70;
+    const sd = 24;
+    dirLight.shadow.camera.left = -sd; dirLight.shadow.camera.right = sd;
+    dirLight.shadow.camera.top = sd; dirLight.shadow.camera.bottom = -sd;
+    scene.add(dirLight);
+
+    // Ground Floor & Grid
+    const floorMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(140, 140),
+      new THREE.MeshStandardMaterial({ color: 0xe8eef5, roughness: 0.92, metalness: 0.0 })
+    );
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = -0.02;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    const gridHelper = new THREE.GridHelper(90, 56, 0xcbd5e1, 0xdbe3ec);
+    scene.add(gridHelper);
+
+    // Active Module Group
+    const moduleGroup = new THREE.Group();
+    scene.add(moduleGroup);
+
+    // Global State
+    let isPaused = false;
+    let speedMultiplier = 1.0;
+    let activeModuleId = 0;
+    let activeModule = null;
+    let autoShowGuide = true;
+    let defaultCamPos = new THREE.Vector3(0, 7.5, 20.5);
+    let defaultCamTarget = new THREE.Vector3(0, 1.5, 0);
+    let camLerpActive = false;
+    let camLerpPos = new THREE.Vector3();
+    let camLerpTarget = new THREE.Vector3();
+    let switchLedMeshes = [];
+    let pulseRings = [];
+    let shockwaves = [];
+
+    // Frame-based timer queue (respects pause & speedMultiplier!)
+    let scheduledTasks = [];
+    function schedule(fn, delayMs) {
+      const task = { fn, remaining: delayMs / 1000 };
+      scheduledTasks.push(task);
+      return task;
+    }
+    function clearAllTimers() {
+      scheduledTasks = [];
+    }
+
+    function moveCameraSmooth(pos, target) {
+      camLerpPos.copy(pos);
+      camLerpTarget.copy(target);
+      camLerpActive = true;
+    }
+    controls.addEventListener('start', () => { camLerpActive = false; });
+
+    // Panel Toggle Buttons
+    document.getElementById('btn-toggle-left').addEventListener('click', () => leftWrapper.classList.toggle('collapsed'));
+    document.getElementById('btn-toggle-right').addEventListener('click', () => rightWrapper.classList.toggle('collapsed'));
+
+    // Speed buttons
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        speedMultiplier = parseFloat(btn.dataset.spd);
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.toggle('active', b === btn));
+        setLiveMessage(`⚡ Đã chuyển tốc độ hoạt ảnh sang ${speedMultiplier}x.`, 'slate');
+      });
+    });
+
+    // 3D Projected HTML Labels
+    let htmlLabels = [];
+    function create3DLabel(text, worldPosOrObj, badgeClass = '', offset = new THREE.Vector3(0, 0, 0)) {
+      const el = document.createElement('div');
+      el.className = `label-3d ${badgeClass}`;
+      el.innerHTML = text;
+      labelsLayer.appendChild(el);
+      const item = { el, target: worldPosOrObj, offset: offset.clone(), visible: true };
+      htmlLabels.push(item);
+      return item;
+    }
+    function remove3DLabel(item) {
+      if (!item) return;
+      if (item.el && item.el.parentNode) item.el.parentNode.removeChild(item.el);
+      htmlLabels = htmlLabels.filter(l => l !== item);
+    }
+    function clearAllLabels() {
+      htmlLabels.forEach(l => { if (l.el && l.el.parentNode) l.el.parentNode.removeChild(l.el); });
+      htmlLabels = [];
+    }
+    function updateLabels() {
+      const tempV = new THREE.Vector3();
+      const wh = window.innerWidth / 2;
+      const hh = window.innerHeight / 2;
+      for (let i = 0; i < htmlLabels.length; i++) {
+        const l = htmlLabels[i];
+        if (!l.visible) { l.el.style.display = 'none'; continue; }
+        if (l.target instanceof THREE.Object3D) l.target.getWorldPosition(tempV);
+        else tempV.copy(l.target);
+        tempV.add(l.offset).project(camera);
+        if (tempV.z > 1) { l.el.style.display = 'none'; }
+        else {
+          l.el.style.display = 'block';
+          l.el.style.left = `${(tempV.x * wh) + wh}px`;
+          l.el.style.top = `${-(tempV.y * hh) + hh}px`;
+        }
+      }
+    }
+
+    function setLiveMessage(msg, color = 'blue') {
+      liveText.textContent = msg;
+      const map = {
+        purple: 'bg-purple-500', teal: 'bg-teal-600', blue: 'bg-blue-600',
+        orange: 'bg-orange-500', green: 'bg-emerald-500', cyan: 'bg-cyan-500',
+        red: 'bg-red-500', slate: 'bg-slate-600'
+      };
+      liveDot.className = `w-2.5 h-2.5 rounded-full animate-pulse shrink-0 ${map[color] || 'bg-blue-600'}`;
+    }
+
+    // Raycaster Click (Tooltip + Direct onClick callbacks)
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    const objTooltip = document.getElementById('object-tooltip');
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => { pointerDownPos = { x: e.clientX, y: e.clientY }; });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(moduleGroup.children, true);
+      for (let hit of hits) {
+        let obj = hit.object;
+        while (obj && obj !== moduleGroup) {
+          if (obj.userData && obj.userData.onClick) {
+            obj.userData.onClick();
+            if (!obj.userData.infoTitle) return;
+          }
+          if (obj.userData && obj.userData.infoTitle) {
+            showTooltip(obj.userData.infoBadge || 'Thành phần 3D', obj.userData.infoTitle, obj.userData.infoDesc, e.clientX, e.clientY);
+            return;
+          }
+          obj = obj.parent;
+        }
+      }
+      objTooltip.classList.add('hidden');
+    });
+
+    function showTooltip(badge, title, desc, x, y) {
+      document.getElementById('obj-badge').textContent = badge;
+      document.getElementById('obj-title').textContent = title;
+      document.getElementById('obj-desc').innerHTML = desc;
+      objTooltip.classList.remove('hidden');
+      let left = x + 14, top = y - 20;
+      if (left + 295 > window.innerWidth) left = x - 305;
+      if (top + 170 > window.innerHeight) top = window.innerHeight - 180;
+      objTooltip.style.left = `${Math.max(12, left)}px`;
+      objTooltip.style.top = `${Math.max(76, top)}px`;
+    }
+    document.getElementById('close-obj-tooltip').addEventListener('click', () => objTooltip.classList.add('hidden'));
+
+    // Shockwave helper
+    function spawnShockwave(pos, colorHex = 0xf97316, maxRadius = 8, speed = 2.2) {
+      const mesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.35, 0.56, 36),
+        new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(pos.x, 0.14, pos.z);
+      moduleGroup.add(mesh);
+      shockwaves.push({ mesh, radius: 0.45, maxRadius, speed });
+    }
+
+    function disposeModuleGroup() {
+      while (moduleGroup.children.length > 0) moduleGroup.remove(moduleGroup.children[0]);
+      switchLedMeshes = [];
+      pulseRings = [];
+      shockwaves = [];
+    }
+
+    /*************************************************************************
+     * 2. REUSABLE 3D MESH BUILDERS (INCLUDING PACKET TRACER ROUTER)
+     *************************************************************************/
+    function createLaptop(x, y, z, info, screenColor = 0xe0f2fe) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.14, 1.38), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.5 }));
+      base.position.y = 0.07; base.castShadow = true; base.receiveShadow = true; g.add(base);
+      const kb = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.02, 0.76), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 }));
+      kb.position.set(0, 0.15, 0.12); g.add(kb);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.28, 0.09), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.3, metalness: 0.4 }));
+      lid.position.set(0, 0.75, -0.67); lid.rotation.x = -0.15; lid.castShadow = true; g.add(lid);
+      const scrMat = new THREE.MeshBasicMaterial({ color: screenColor });
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 1.08), scrMat);
+      screen.position.set(0, 0.75, -0.61); screen.rotation.x = -0.15; g.add(screen);
+      g.userData.screenMat = scrMat;
+      if (info) Object.assign(g.userData, info);
+      return g;
+    }
+
+    function createSmartphone(x, y, z, info) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.25, 0.12), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3, metalness: 0.5 }));
+      body.position.y = 0.68; body.rotation.x = -0.18; body.castShadow = true; g.add(body);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 1.1), new THREE.MeshBasicMaterial({ color: 0xbae6fd }));
+      scr.position.set(0, 0.68, 0.068); scr.rotation.x = -0.18; g.add(scr);
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.08, 16), new THREE.MeshStandardMaterial({ color: 0xcbd5e1 }));
+      stand.position.y = 0.04; g.add(stand);
+      if (info) g.userData = info;
+      return g;
+    }
+
+    function createServerRack(x, y, z, info) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.75, 1.55), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.4 }));
+      body.position.y = 1.38; body.castShadow = true; body.receiveShadow = true; g.add(body);
+      for (let i = 0; i < 5; i++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.34, 0.08), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+        blade.position.set(0, 0.42 + i * 0.48, 0.79); g.add(blade);
+        const led = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x38bdf8 : 0x10b981 }));
+        led.position.set(0.58, 0.42 + i * 0.48, 0.85); g.add(led);
+      }
+      if (info) g.userData = info;
+      return g;
+    }
+
+    function createSimpleRouter(x, y, z, info, colorHex = 0x2563eb, transparent = false) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.92, 0.96, 0.48, 28),
+        new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.32, metalness: 0.22, transparent, opacity: transparent ? 0.35 : 1 })
+      );
+      body.position.y = 0.24; body.castShadow = !transparent; body.receiveShadow = true; g.add(body);
+      const barMat = new THREE.MeshBasicMaterial({ color: transparent ? colorHex : 0xffffff });
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.045, 0.15), barMat);
+      b1.position.y = 0.5; b1.rotation.y = Math.PI / 4; g.add(b1);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.045, 0.15), barMat);
+      b2.position.y = 0.5; b2.rotation.y = -Math.PI / 4; g.add(b2);
+      if (info) g.userData = info;
+      return g;
+    }
+
+    /**
+     * Cisco Packet Tracer Style Router with Physical Ports, LEDs & Highlight Halos
+     * ports = [{ id: 'G0/0', fullName: 'GigabitEthernet0/0', ip: '192.168.10.1', mask: '255.255.255.192', cidr: '/26', angle: Math.PI, up: true, onClick: fn }]
+     */
+    function createRouterWithPorts(x, y, z, routerName, ports = [], info = null, colorHex = 0x2563eb) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const R = 1.05;
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(R, R * 1.04, 0.54, 32),
+        new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3, metalness: 0.25 })
+      );
+      body.position.y = 0.27; body.castShadow = true; body.receiveShadow = true;
+      if (info) body.userData = info;
+      g.add(body);
+
+      // White cross arrows on top
+      const barMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.045, 0.16), barMat);
+      b1.position.y = 0.56; b1.rotation.y = Math.PI / 4; g.add(b1);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.045, 0.16), barMat);
+      b2.position.y = 0.56; b2.rotation.y = -Math.PI / 4; g.add(b2);
+
+      const portMap = {};
+      ports.forEach(p => {
+        const pg = new THREE.Group();
+        const dirX = Math.cos(p.angle), dirZ = Math.sin(p.angle);
+        pg.position.set(dirX * (R + 0.08), 0.27, dirZ * (R + 0.08));
+        pg.rotation.y = -p.angle;
+
+        // Physical RJ45 port block
+        const block = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 0.28, 0.32),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 })
+        );
+        block.castShadow = true;
+        block.userData = {
+          infoBadge: `${routerName} • Packet Tracer Port`,
+          infoTitle: `Interface: ${p.fullName || p.id}`,
+          infoDesc: `<div><b>IP Address:</b> <span class="font-mono">${p.ip}</span></div><div><b>Subnet Mask:</b> <span class="font-mono">${p.mask || ''}</span> (${p.cidr || ''})</div><div><b>Status:</b> <span class="${p.up !== false ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold'}">${p.up !== false ? 'up / up (Link UP)' : 'down / down (Link DOWN)'}</span></div>`,
+          onClick: p.onClick || null
+        };
+        pg.add(block);
+
+        // LED indicator (Packet Tracer green/red triangle cone)
+        const ledMat = new THREE.MeshBasicMaterial({ color: p.up !== false ? 0x10b981 : 0xef4444 });
+        const led = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 3), ledMat);
+        led.position.set(0.24, 0.06, 0);
+        led.rotation.z = -Math.PI / 2;
+        pg.add(led);
+
+        // Highlight halo ring (hidden by default)
+        const haloMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+        const halo = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 24), haloMat);
+        halo.rotation.x = -Math.PI / 2;
+        halo.position.set(0.1, -0.18, 0);
+        halo.visible = false;
+        pg.add(halo);
+        pulseRings.push(halo);
+
+        // World anchor for cable attachment
+        const anchor = new THREE.Vector3(x + dirX * (R + 0.28), y + 0.27, z + dirZ * (R + 0.28));
+        const lblPos = new THREE.Vector3(x + dirX * (R + 0.72), y + 0.78, z + dirZ * (R + 0.72));
+        const lbl = create3DLabel(p.id, lblPos, 'port-lbl');
+
+        // Special highlight badge (e.g. CỔNG RA / NEXT-HOP)
+        const hiLbl = create3DLabel('', new THREE.Vector3(x + dirX * (R + 0.65), y + 1.42, z + dirZ * (R + 0.65)), 'badge-cyan');
+        hiLbl.visible = false;
+
+        g.add(pg);
+        portMap[p.id] = { data: p, group: pg, block, ledMat, halo, haloMat, anchor, lbl, hiLbl };
+      });
+
+      g.userData.ports = portMap;
+      g.userData.setPortUp = (id, isUp) => {
+        const pm = portMap[id]; if (!pm) return;
+        pm.data.up = isUp;
+        pm.ledMat.color.setHex(isUp ? 0x10b981 : 0xef4444);
+        pm.block.userData.infoDesc = `<div><b>IP Address:</b> <span class="font-mono">${pm.data.ip}</span></div><div><b>Subnet Mask:</b> <span class="font-mono">${pm.data.mask || ''}</span> (${pm.data.cidr || ''})</div><div><b>Status:</b> <span class="${isUp ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold'}">${isUp ? 'up / up (Link UP)' : 'down / down (Link DOWN)'}</span></div>`;
+      };
+      g.userData.setDetailedLabels = (showDetail) => {
+        Object.values(portMap).forEach(pm => {
+          pm.lbl.el.innerHTML = showDetail ? `<b>${pm.data.id}</b><br>${pm.data.ip}` : `<b>${pm.data.id}</b>`;
+        });
+      };
+      g.userData.highlightPort = (id, mode, text = '') => {
+        const pm = portMap[id]; if (!pm) return;
+        if (!mode) { pm.halo.visible = false; pm.hiLbl.visible = false; return; }
+        pm.halo.visible = true;
+        pm.haloMat.color.setHex(mode === 'exit' ? 0x06b6d4 : (mode === 'nexthop' ? 0xf97316 : 0xef4444));
+        if (text) {
+          pm.hiLbl.el.innerHTML = text;
+          pm.hiLbl.el.className = `label-3d ${mode === 'exit' ? 'badge-cyan' : (mode === 'nexthop' ? 'badge-orange' : 'badge-red')}`;
+          pm.hiLbl.visible = true;
+        }
+      };
+      g.userData.clearHighlights = () => {
+        Object.values(portMap).forEach(pm => { pm.halo.visible = false; pm.hiLbl.visible = false; });
+      };
+      return g;
+    }
+
+    function createSwitchMesh(x, y, z, info) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.3, 1.05), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.45 }));
+      body.position.y = 0.15; body.castShadow = true; body.receiveShadow = true; g.add(body);
+      for (let i = 0; i < 6; i++) {
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.04), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
+        led.position.set(-0.58 + i * 0.23, 0.17, 0.54);
+        led.userData.phase = i * 0.8;
+        g.add(led); switchLedMeshes.push(led);
+      }
+      if (info) g.userData = info;
+      return g;
+    }
+
+    function createAPMesh(x, y, z, info) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.22, 24), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 }));
+      body.position.y = 0.11; body.castShadow = true; g.add(body);
+      const led = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.035, 8, 24), new THREE.MeshBasicMaterial({ color: 0x2563eb }));
+      led.rotation.x = Math.PI / 2; led.position.y = 0.23; g.add(led);
+      if (info) g.userData = info;
+      return g;
+    }
+
+    function createPacketMesh(colorHex, size = 0.4) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(size * 1.25, size * 0.82, size * 0.82),
+        new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.25, metalness: 0.15 })
+      );
+      m.castShadow = true;
+      return m;
+    }
+
+    function createZoneFloor(w, d, x, z, colorHex, borderColorHex) {
+      const g = new THREE.Group();
+      g.position.set(x, 0.015, z);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), new THREE.MeshStandardMaterial({ color: colorHex, transparent: true, opacity: 0.55, roughness: 0.85 }));
+      pad.receiveShadow = true; g.add(pad);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, 0.04, d)), new THREE.LineBasicMaterial({ color: borderColorHex }));
+      g.add(edges);
+      g.userData.padMat = pad.material;
+      return g;
+    }
+
+    function createCable(p1, p2, colorHex = 0x64748b, radius = 0.065) {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, Math.max(0.01, dir.length()), 10), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4 }));
+      m.position.copy(p1).addScaledVector(dir, 0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      m.userData.baseColor = colorHex;
+      return m;
+    }
+
+    function createDashedLine(p1, p2, colorHex = 0x64748b) {
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), new THREE.LineDashedMaterial({ color: colorHex, dashSize: 0.3, gapSize: 0.2 }));
+      line.computeLineDistances();
+      return line;
+    }
+
+    /*************************************************************************
+     * 3. GUIDE POPUP DATA
+     *************************************************************************/
+    const GUIDE_DATA = {
+      0: {
+        icon: '🔗', subtitle: 'Khởi động • Nối Bài 2 → Bài 3 → Bài 4',
+        title: 'Từ Facebook tới Server: Đóng gói 3 tầng & Router quét IP',
+        context: 'Sinh viên DNU (192.168.10.34) mở Facebook (203.0.113.50). Bài 2 tạo dữ liệu, Bài 3 gắn Port, và Bài 4 bọc thêm vỏ IP để dẫn đường qua các Router.',
+        actions: 'Bấm lần lượt Bước 1 → 5 (hoặc "Chạy tự động"). Quan sát Bước 4 khi tia laser xanh quét vỏ IP tại R_DNU (TTL 64→63) và R_ISP (TTL 63→62).',
+        meaning: 'Router chỉ đọc vỏ IP ngoài cùng và giảm TTL — KHÔNG mở xem TCP & DATA bên trong (có ổ khóa 🔒). IP đưa tới đúng Máy; Port đưa tới đúng Ứng dụng.'
+      },
+      1: {
+        icon: '🔢', subtitle: 'Phần 1 / 5 • IPv4 & Subnet (Lộ trình 1A → 1B → 1C)',
+        title: 'Hiểu IPv4 từ gốc: Đổi 8 bit → Lọc Mask → So sánh Cùng/Khác mạng',
+        context: 'Để không bị rối khi mới học, phần IP được tách làm 3 bước nhỏ bám sát ví dụ trên slide (192.168.10.34 và 192.168.10.70).',
+        actions: 'Đi lần lượt 3 tab: (1A) Click gạt 8 cột công tắc 3D; (1B) Đổi prefix /24–/28 xem vách ngăn trượt & chạy phép lọc AND; (1C) Kéo Laptop A/B trên trục .0→.255 và thử gửi gói tin!',
+        meaning: 'Subnet Mask dùng bit 1 để GIỮ phần mạng, bit 0 để XÓA phần host về 0. Cùng Network ID → cùng khu → gửi thẳng; khác khu → bị chặn vách ngăn, phải qua Router!'
+      },
+      2: {
+        icon: '🚪', subtitle: 'Phần 2 / 5 • Default Gateway',
+        title: 'Cửa ra khỏi Subnet: Đổi MAC từng chặng, Giữ nguyên IP',
+        context: 'Laptop SV (.34/26) gửi tin cho Laptop Bạn (.50/26) sẽ đi thẳng, nhưng gửi cho PC GV (.70/26) ở subnet khác phải đi qua Default Gateway (192.168.10.1).',
+        actions: 'Chọn đích .50 hoặc .70, thử bật công tắc "Tắt Default Gateway", rồi chạy hoạt ảnh để xem Router bóc/vứt vỏ MAC cũ và lồng vỏ MAC mới.',
+        meaning: 'IP đích cuối cùng (.70) KHÔNG BAO GIỜ đổi thành IP của Gateway. Chỉ lớp vỏ Frame MAC bên ngoài thay đổi theo từng chặng!'
+      },
+      3: {
+        icon: '🧭', subtitle: 'Phần 3 / 5 • Định tuyến (Chuẩn Cisco Packet Tracer)',
+        title: 'Cổng Router, Bảng định tuyến & So sánh trực quan với hình 3D',
+        context: 'Khi mở Cisco Packet Tracer, sinh viên hay nhầm giữa "Cổng ra" (của chính mình) và "Next-hop" (của hàng xóm). Các Router ở đây có đủ cổng vật lý G0/0, G0/1, G0/2 và đèn LED xanh/đỏ.',
+        actions: 'Di chuột hoặc click vào BẤT KỲ DÒNG NÀO trong bảng định tuyến để hình 3D tự tô sáng Cổng ra (Cyan) và Next-hop (Cam)! Click vào cổng 3D để xem tooltip, bật/tắt chế độ CLI.',
+        meaning: 'C = nối trực tiếp. Cổng ra = cổng trên Router đang đứng. Next-hop = IP cổng Router hàng xóm bên kia dây. RIPv2 tự học (+1 hop) và tự khôi phục khi đứt cáp!'
+      },
+      4: {
+        icon: '🌐', subtitle: 'Phần 4 / 5 • DHCP, NAT/PAT & IPv6',
+        title: 'Cơ chế DORA, Buồng dịch NAT/PAT & Rút gọn IPv6',
+        context: 'Khám phá cách máy tự xin IP khi vào Wi-Fi (DHCP), cách hàng nghìn máy DNU dùng chung 1 Public IP (NAT/PAT), và cách IPv6 giải quyết cạn kiệt IPv4.',
+        actions: 'Chuyển qua lại 3 sub-tab 4A (DORA), 4B (NAT/PAT), 4C (IPv4 vs IPv6 & rút gọn địa chỉ).',
+        meaning: 'NAT/PAT ánh xạ Private IP:Port ↔ Public IP:Port giúp tiết kiệm IPv4. Khi phản hồi về, Router tra đúng Port để trả về đúng thiết bị.'
+      },
+      5: {
+        icon: '🔮', subtitle: 'Phần 5 / 5 • Tổng hợp & Dẫn sang Bài 5',
+        title: 'Toàn trình 7 bước mở Facebook & Câu hỏi mở Link Layer (ARP)',
+        context: 'Ghép nối toàn bộ kiến thức từ Bài 1 đến Bài 4 trong một hành trình 3D hoàn chỉnh từ Laptop SV DNU tới Server Facebook.',
+        actions: 'Chạy 7 bước (từng bước hoặc tự động) để xem bảng Header Evolution. Cuối cùng bấm "🔮 Teaser Bài 5" để xem sóng ARP Request!',
+        meaning: 'Laptop đã biết IP Gateway (192.168.10.1), nhưng cần biết địa chỉ MAC để gửi Frame trên mạng cục bộ → mở đường sang Bài 5 (Link Layer).'
+      }
+    };
+
+    const guideModal = document.getElementById('guide-modal');
+    function openGuide(id) {
+      const d = GUIDE_DATA[id];
+      document.getElementById('guide-icon').textContent = d.icon;
+      document.getElementById('guide-subtitle').textContent = d.subtitle;
+      document.getElementById('guide-title').textContent = d.title;
+      document.getElementById('guide-context').textContent = d.context;
+      document.getElementById('guide-actions').textContent = d.actions;
+      document.getElementById('guide-meaning').textContent = d.meaning;
+      guideModal.classList.remove('hidden');
+    }
+    const closeGuide = () => guideModal.classList.add('hidden');
+    document.getElementById('btn-guide').addEventListener('click', () => openGuide(activeModuleId));
+    document.getElementById('btn-close-guide-x').addEventListener('click', closeGuide);
+    document.getElementById('btn-start-exp').addEventListener('click', closeGuide);
+    document.getElementById('chk-skip-guide').addEventListener('change', (e) => { autoShowGuide = !e.target.checked; });
+
+    /*************************************************************************
+     * MODULE 0: NỐI BÀI 2 → BÀI 3 → BÀI 4 (2 ROUTERS + LASER SCAN + TTL)
+     *************************************************************************/
+    const Module0 = {
+      step: 0, ttl: 64, scanningAt: null,
+      dataGroup: null, tcpShell: null, ipShell: null, dataLabel: null,
+      laser1: null, laser2: null, sAppMesh: null, sStatusLbl: null, anim: null,
+
+      getCameraPreset() { return { pos: new THREE.Vector3(0, 6.8, 20.5), target: new THREE.Vector3(0, 1.7, 0) }; },
+
+      init() {
+        this.step = 0; this.ttl = 64; this.scanningAt = null; this.anim = null;
+        const Z = 0;
+
+        // Client Tower (Left)
+        const mkLayer = (x, y, h, col, info) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(2.3, h, 1.9), new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, transparent: true, opacity: 0.92 }));
+          m.position.set(x, y, Z); m.castShadow = true; m.userData = info; moduleGroup.add(m); return m;
+        };
+        mkLayer(-7.2, 0.55, 0.85, 0x2563eb, { infoBadge: 'Bài 4 – Network', infoTitle: 'Tầng Mạng (IP)', infoDesc: 'Bọc vỏ IP [192.168.10.34 → 203.0.113.50 | TTL=64] để dẫn đường đúng Máy.' });
+        create3DLabel('🔵 Bài 4: IP', new THREE.Vector3(-7.2, 0.55, 1.35), 'badge-blue');
+        mkLayer(-7.2, 1.5, 0.85, 0x0d9488, { infoBadge: 'Bài 3 – Transport', infoTitle: 'Tầng Giao vận (TCP)', infoDesc: 'Bọc vỏ TCP [53124 → 443] để chở đúng Ứng dụng.' });
+        create3DLabel('🟢 Bài 3: TCP', new THREE.Vector3(-7.2, 1.5, 1.35), 'badge-teal');
+        mkLayer(-7.2, 2.5, 0.95, 0x8b5cf6, { infoBadge: 'Bài 2 – App', infoTitle: 'Tầng Ứng dụng (HTTPS)', infoDesc: 'Tạo thông điệp "GET /facebook".' });
+        create3DLabel('🟣 Bài 2: HTTPS', new THREE.Vector3(-7.2, 3.45, 0), 'badge-purple');
+        create3DLabel('💻 Client • 192.168.10.34', new THREE.Vector3(-7.2, 0.15, -1.45));
+
+        // 2 Intermediate Routers
+        const r1 = createSimpleRouter(-2.2, 0, Z, { infoBadge: 'Router 1', infoTitle: 'R_DNU (Router trường)', infoDesc: 'Quét vỏ IP ngoài, giảm TTL 64 → 63. Không mở TCP/DATA!' }, 0x2563eb, true);
+        r1.scale.set(1.35, 2.2, 1.35); moduleGroup.add(r1);
+        create3DLabel('R_DNU<br><span class="text-[9px]">TTL: 64→63</span>', new THREE.Vector3(-2.2, 1.9, 0), 'badge-slate');
+
+        const r2 = createSimpleRouter(2.2, 0, Z, { infoBadge: 'Router 2', infoTitle: 'R_ISP (Router nhà mạng)', infoDesc: 'Quét vỏ IP ngoài, giảm TTL 63 → 62. Không mở TCP/DATA!' }, 0x0284c7, true);
+        r2.scale.set(1.35, 2.2, 1.35); moduleGroup.add(r2);
+        create3DLabel('R_ISP<br><span class="text-[9px]">TTL: 63→62</span>', new THREE.Vector3(2.2, 1.9, 0), 'badge-slate');
+
+        // Lasers
+        const mkLaser = (x) => {
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 1.5), new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+          m.position.set(x, 0.7, 0.65); m.visible = false; moduleGroup.add(m); return m;
+        };
+        this.laser1 = mkLaser(-2.2); this.laser2 = mkLaser(2.2);
+
+        // Pipe
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 11.8, 24, 1, true), new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, side: THREE.DoubleSide }));
+        pipe.rotation.z = Math.PI / 2; pipe.position.set(0, 0.55, Z); moduleGroup.add(pipe);
+
+        // Server Tower (Right)
+        mkLayer(7.2, 0.55, 0.85, 0x2563eb, { infoBadge: 'Server IP', infoTitle: 'Bóc vỏ IP', infoDesc: 'Khớp 203.0.113.50 → bóc vỏ IP.' });
+        mkLayer(7.2, 1.5, 0.85, 0x0d9488, { infoBadge: 'Server TCP', infoTitle: 'Bóc vỏ TCP', infoDesc: 'Khớp Port 443 → bóc vỏ TCP.' });
+        this.sAppMesh = mkLayer(7.2, 2.5, 0.95, 0x0f172a, { infoBadge: 'Server App', infoTitle: 'Facebook Server', infoDesc: 'Nhận DATA và xử lý.' });
+        this.sStatusLbl = create3DLabel('🖥️ Facebook • 203.0.113.50', new THREE.Vector3(7.2, 3.45, 0));
+
+        this.renderUI(); this.renderRight();
+        setLiveMessage('Bấm từng bước 1 → 5 (hoặc "Chạy tự động") để xem đóng gói 3 tầng và Router quét IP!', 'purple');
+      },
+
+      clearDynamic() {
+        if (this.dataGroup) { moduleGroup.remove(this.dataGroup); remove3DLabel(this.dataLabel); this.dataGroup = null; }
+        this.anim = null; this.scanningAt = null;
+        if (this.laser1) this.laser1.visible = false;
+        if (this.laser2) this.laser2.visible = false;
+        if (this.sAppMesh) this.sAppMesh.material.color.setHex(0x0f172a);
+        if (this.sStatusLbl) { this.sStatusLbl.el.className = 'label-3d'; this.sStatusLbl.el.innerHTML = '🖥️ Facebook • 203.0.113.50'; }
+      },
+
+      ensureCore() {
+        if (this.dataGroup) return;
+        const g = new THREE.Group(); g.position.set(-7.2, 2.5, 0);
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.34, 0.34), new THREE.MeshStandardMaterial({ color: 0x8b5cf6, emissive: 0x7c3aed, emissiveIntensity: 0.3 })));
+        const tcp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.56, 0.56), new THREE.MeshPhysicalMaterial({ color: 0x0d9488, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+        tcp.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.81, 0.57, 0.57)), new THREE.LineBasicMaterial({ color: 0x0d9488 })));
+        tcp.visible = false; g.add(tcp);
+        const ip = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.8, 0.8), new THREE.MeshPhysicalMaterial({ color: 0x2563eb, transparent: true, opacity: 0.3, side: THREE.DoubleSide }));
+        ip.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.16, 0.81, 0.81)), new THREE.LineBasicMaterial({ color: 0x2563eb })));
+        ip.visible = false; g.add(ip);
+        moduleGroup.add(g);
+        this.dataGroup = g; this.tcpShell = tcp; this.ipShell = ip;
+        this.dataLabel = create3DLabel('DATA ("GET /facebook")', g, 'badge-purple', new THREE.Vector3(0, 0.68, 0));
+      },
+
+      runStep(s) {
+        this.step = s;
+        if (s === 1) {
+          this.clearDynamic(); this.ttl = 64; this.ensureCore();
+          setLiveMessage('Bước 1 (Bài 2): Tạo khối DATA tím "GET /facebook" tại Tầng Ứng dụng.', 'purple');
+        } else if (s === 2) {
+          this.ensureCore(); this.tcpShell.visible = false; this.ipShell.visible = false;
+          this.dataGroup.position.set(-7.2, 2.5, 0);
+          this.anim = { from: new THREE.Vector3(-7.2, 2.5, 0), to: new THREE.Vector3(-7.2, 1.5, 0), t: 0, spd: 1.3, onDone: () => {
+            this.tcpShell.visible = true; this.tcpShell.scale.setScalar(1.35);
+            this.dataLabel.el.innerHTML = 'TCP [53124 → 443]'; this.dataLabel.el.className = 'label-3d badge-teal';
+            setLiveMessage('Bước 2 (Bài 3): Bọc vỏ TCP xanh ngọc gắn Port 53124 → 443.', 'teal');
+          }};
+        } else if (s === 3) {
+          this.ensureCore(); this.tcpShell.visible = true; this.ipShell.visible = false; this.ttl = 64;
+          this.dataGroup.position.set(-7.2, 1.5, 0);
+          this.anim = { from: new THREE.Vector3(-7.2, 1.5, 0), to: new THREE.Vector3(-7.2, 0.55, 0), t: 0, spd: 1.3, onDone: () => {
+            this.ipShell.visible = true; this.ipShell.scale.setScalar(1.35);
+            this.dataLabel.el.innerHTML = 'IP [.10.34→.113.50 | TTL=64]'; this.dataLabel.el.className = 'label-3d badge-blue';
+            setLiveMessage('Bước 3 (Bài 4): Bọc vỏ IP xanh dương (TTL=64) để dẫn đường qua Internet.', 'blue');
+          }};
+        } else if (s === 4) {
+          this.ensureCore(); this.tcpShell.visible = true; this.ipShell.visible = true; this.ttl = 64;
+          this.dataGroup.position.set(-7.2, 0.55, 0);
+          this.anim = { from: new THREE.Vector3(-7.2, 0.55, 0), to: new THREE.Vector3(-2.2, 0.55, 0), t: 0, spd: 1.1, onDone: () => {
+            this.scanningAt = 1; this.laser1.visible = true;
+            this.dataLabel.el.innerHTML = '🔍 R_DNU quét IP | 🔒 Kín'; this.dataLabel.el.className = 'label-3d badge-cyan';
+            setLiveMessage('Bước 4a: R_DNU chiếu tia laser quét vỏ IP → giảm TTL 64 → 63 (TCP/DATA khóa 🔒)!', 'cyan');
+            schedule(() => {
+              this.ttl = 63; this.renderRight();
+              this.dataLabel.el.innerHTML = 'TTL: 64→63 ✓'; this.scanningAt = null; this.laser1.visible = false;
+              this.anim = { from: new THREE.Vector3(-2.2, 0.55, 0), to: new THREE.Vector3(2.2, 0.55, 0), t: 0, spd: 1.1, onDone: () => {
+                this.scanningAt = 2; this.laser2.visible = true;
+                this.dataLabel.el.innerHTML = '🔍 R_ISP quét IP | 🔒 Kín';
+                setLiveMessage('Bước 4b: R_ISP quét vỏ IP → giảm TTL 63 → 62 rồi chuyển tiếp!', 'cyan');
+                schedule(() => {
+                  this.ttl = 62; this.renderRight();
+                  this.dataLabel.el.innerHTML = 'TTL: 63→62 ✓'; this.scanningAt = null; this.laser2.visible = false;
+                  this.anim = { from: new THREE.Vector3(2.2, 0.55, 0), to: new THREE.Vector3(5.6, 0.55, 0), t: 0, spd: 1.3 };
+                }, 1100);
+              }};
+            }, 1100);
+          }};
+        } else if (s === 5) {
+          this.ensureCore(); this.tcpShell.visible = true; this.ipShell.visible = true; this.ttl = 62;
+          this.dataGroup.position.set(5.6, 0.55, 0);
+          this.anim = { from: new THREE.Vector3(5.6, 0.55, 0), to: new THREE.Vector3(7.2, 0.55, 0), t: 0, spd: 1.5, onDone: () => {
+            this.ipShell.visible = false; this.dataLabel.el.innerHTML = 'Bóc vỏ IP → TCP'; this.dataLabel.el.className = 'label-3d badge-teal';
+            this.anim = { from: new THREE.Vector3(7.2, 0.55, 0), to: new THREE.Vector3(7.2, 1.5, 0), t: 0, spd: 1.3, onDone: () => {
+              this.tcpShell.visible = false; this.dataLabel.el.innerHTML = 'Bóc TCP (Port 443)'; this.dataLabel.el.className = 'label-3d badge-purple';
+              this.anim = { from: new THREE.Vector3(7.2, 1.5, 0), to: new THREE.Vector3(7.2, 2.5, 0), t: 0, spd: 1.3, onDone: () => {
+                this.sAppMesh.material.color.setHex(0x10b981);
+                this.sStatusLbl.el.className = 'label-3d badge-green'; this.sStatusLbl.el.innerHTML = '✅ 200 OK (Đã nhận!)';
+                setLiveMessage('✅ Bước 5: Server bóc IP → bóc TCP → giao DATA lên Facebook App (200 OK)!', 'green');
+              }};
+            }};
+          }};
+        }
+        this.renderUI(); this.renderRight();
+      },
+
+      renderUI() {
+        const steps = [
+          '1. Bài 2: Tạo DATA ("GET /facebook")',
+          '2. Bài 3: Bọc vỏ TCP (53124→443)',
+          '3. Bài 4: Bọc vỏ IP (TTL=64)',
+          '4. Router: Quét IP (64→63→62)',
+          '5. Server: Bóc gói (Decapsulation)'
+        ];
+        controlPanel.innerHTML = `
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h2 class="text-sm font-extrabold text-slate-800">Nối Bài 2 → 3 → 4</h2>
+            <span class="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-lg">Encapsulation</span>
+          </div>
+          <div class="space-y-1">
+            ${steps.map((t, i) => `<button data-s="${i+1}" class="m0-s w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold border transition ${this.step===i+1?'bg-blue-600 text-white border-blue-600':'bg-slate-50 text-slate-700 hover:bg-blue-50'}">${t}</button>`).join('')}
+          </div>
+          <div class="flex gap-1.5 pt-1">
+            <button id="m0-auto" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">▶️ Chạy tự động</button>
+            <button id="m0-rst" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">↺</button>
+          </div>
+        `;
+        controlPanel.querySelectorAll('.m0-s').forEach(b => b.addEventListener('click', () => { clearAllTimers(); this.runStep(+b.dataset.s); }));
+        document.getElementById('m0-auto').addEventListener('click', () => {
+          clearAllTimers(); this.runStep(1);
+          schedule(() => this.runStep(2), 1400);
+          schedule(() => this.runStep(3), 2900);
+          schedule(() => this.runStep(4), 4400);
+          schedule(() => this.runStep(5), 10200);
+        });
+        document.getElementById('m0-rst').addEventListener('click', () => { clearAllTimers(); this.clearDynamic(); this.step = 0; this.ttl = 64; this.renderUI(); this.renderRight(); });
+      },
+
+      renderRight() {
+        const s = this.step, lock = s === 4 ? '🔒' : '';
+        const dBox = `<div class="p-2 rounded-lg bg-purple-100 border border-purple-400 text-[10px] font-mono text-purple-900 text-center"><b>DATA:</b> GET /facebook ${lock}</div>`;
+        const tBox = `<div class="p-2 rounded-xl bg-teal-50 border-2 border-teal-600 space-y-1"><div class="text-[10px] font-extrabold text-teal-800 flex justify-between"><span>TCP (Bài 3)</span><span>${lock}</span></div><div class="text-[10px] font-mono bg-white px-1.5 py-0.5 rounded border text-center">SrcPort: 53124 | DstPort: 443</div>${dBox}</div>`;
+        const iBox = `<div class="p-2 rounded-2xl bg-blue-50 border-2 ${s===4?'border-cyan-500 pulse-hi':'border-blue-600'} space-y-1"><div class="text-[10px] font-extrabold text-blue-800 flex justify-between"><span>IP (Bài 4)</span><span class="text-red-600">TTL: ${this.ttl}</span></div><div class="text-[10px] font-mono bg-white px-1.5 py-0.5 rounded border text-center">192.168.10.34 → 203.0.113.50</div>${tBox}</div>`;
+        let body = `<div class="p-3 rounded-xl bg-slate-50 border border-dashed text-center text-xs text-slate-500">Bấm <b>Bước 1</b> để bắt đầu!</div>`;
+        if (s === 1) body = dBox; if (s === 2) body = tBox; if (s === 3 || s === 4) body = iBox;
+        if (s === 5) body = `<div class="space-y-1.5">${dBox}<div class="p-2 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-extrabold text-center">✅ 200 OK – Đã mở gói xong!</div></div>`;
+        rightPanel.innerHTML = `
+          <div class="flex justify-between items-center border-b pb-1.5">
+            <h3 class="text-xs font-extrabold uppercase text-slate-800">🪆 Soi gói tin (Hộp lồng nhau)</h3>
+            <span class="text-[10px] font-bold bg-slate-100 px-1.5 rounded">${s}/5</span>
+          </div>
+          ${body}
+          <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[10.5px] space-y-1">
+            <div><b class="text-purple-700">Bài 2 (App):</b> Tạo dữ liệu.</div>
+            <div><b class="text-teal-700">Bài 3 (Transport):</b> Chở đúng App bằng <b>Port</b>.</div>
+            <div><b class="text-blue-700">Bài 4 (Network):</b> Tìm đường đúng Máy bằng <b>IP</b>.</div>
+          </div>`;
+      },
+
+      update(dt, elapsed) {
+        if (this.tcpShell && this.tcpShell.visible && this.tcpShell.scale.x > 1.01) this.tcpShell.scale.lerp(new THREE.Vector3(1,1,1), Math.min(1, dt*8));
+        if (this.ipShell && this.ipShell.visible && this.ipShell.scale.x > 1.01) this.ipShell.scale.lerp(new THREE.Vector3(1,1,1), Math.min(1, dt*8));
+        if (this.scanningAt === 1) this.laser1.position.x = -2.2 + Math.sin(elapsed * 8) * 0.55;
+        if (this.scanningAt === 2) this.laser2.position.x = 2.2 + Math.sin(elapsed * 8) * 0.55;
+        if (this.anim && this.dataGroup) {
+          this.anim.t += dt * this.anim.spd;
+          this.dataGroup.position.lerpVectors(this.anim.from, this.anim.to, Math.min(1, this.anim.t));
+          if (this.anim.t >= 1) { const cb = this.anim.onDone; this.anim = null; if (cb) cb(); }
+        }
+      },
+      cleanup() { this.clearDynamic(); }
+    };
+
+    /*************************************************************************
+     * MODULE 1: IPv4 & SUBNET — 3 SUB-TABS (1A, 1B, 1C)
+     *************************************************************************/
+    const Module1 = {
+      sub: '1a', // '1a' | '1b' | '1c'
+      // 1A
+      octets: [192, 168, 10, 34], selOct: 3, octCards: [], octLines: [], bitCols: [], bitValLbls: [],
+      // 1B
+      ip1b: 34, prefix1b: 26, scanIdx: -1, rowIp: [], rowMask: [], rowRes: [], wall1b: null, wallLbl1b: null, scanner1b: null, scanLbl1b: null,
+      // 1C
+      ipA: 34, ipB: 70, prefix1c: 26, walls1c: [], zoneLbls1c: [], lapA: null, lapB: null, lapALbl: null, lapBLbl: null, pkt1c: null, pkt1cLbl: null, anim1c: null,
+
+      getCameraPreset() {
+        if (this.sub === '1a') return { pos: new THREE.Vector3(0, 6.2, 15.5), target: new THREE.Vector3(0, 1.3, 0) };
+        if (this.sub === '1b') return { pos: new THREE.Vector3(0, 6.8, 16.0), target: new THREE.Vector3(0, 1.2, 0) };
+        return { pos: new THREE.Vector3(0, 7.2, 17.5), target: new THREE.Vector3(0, 1.0, 0) };
+      },
+
+      init() {
+        this.buildSub(); this.renderUI(); this.renderRight();
+      },
+
+      buildSub() {
+        clearAllTimers(); disposeModuleGroup(); clearAllLabels();
+        const p = this.getCameraPreset(); defaultCamPos.copy(p.pos); defaultCamTarget.copy(p.target); moveCameraSmooth(p.pos, p.target);
+
+        if (this.sub === '1a') {
+          this.octCards = []; this.octLines = []; this.bitCols = []; this.bitValLbls = [];
+          // 4 octet cards in back
+          for (let i = 0; i < 4; i++) {
+            const x = -4.2 + i * 2.8;
+            const m = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.1, 0.25), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }));
+            m.position.set(x, 3.2, -3.2); m.castShadow = true;
+            m.userData = { onClick: () => { this.selOct = i; this.sync1A(); this.renderUI(); this.renderRight(); } };
+            moduleGroup.add(m);
+            const lbl = create3DLabel(`Octet ${i+1}<br><span class="text-sm font-extrabold">${this.octets[i]}</span>`, new THREE.Vector3(x, 3.2, -2.95));
+            this.octCards.push({ m, lbl });
+            if (i < 3) create3DLabel('•', new THREE.Vector3(x + 1.4, 3.2, -3.0));
+          }
+          // 2 guide lines
+          const l1 = createDashedLine(new THREE.Vector3(0, 2.6, -3.1), new THREE.Vector3(-4.2, 0.5, 0.8), 0x2563eb);
+          const l2 = createDashedLine(new THREE.Vector3(0, 2.6, -3.1), new THREE.Vector3(4.2, 0.5, 0.8), 0x2563eb);
+          moduleGroup.add(l1, l2); this.octLines = [l1, l2];
+
+          // Base stage
+          const stage = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.25, 2.4), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+          stage.position.set(0, 0.12, 0.8); stage.receiveShadow = true; moduleGroup.add(stage);
+
+          // 8 bit switch columns
+          const w = [128, 64, 32, 16, 8, 4, 2, 1];
+          for (let i = 0; i < 8; i++) {
+            const x = -4.2 + i * 1.2;
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.0, 0.9), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25 }));
+            col.position.set(x, 0.5, 0.8); col.castShadow = true;
+            col.userData = { onClick: () => { this.octets[this.selOct] ^= (1 << (7 - i)); this.sync1A(); this.renderUI(); this.renderRight(); } };
+            moduleGroup.add(col);
+            create3DLabel(`${w[i]}`, new THREE.Vector3(x, 0.35, 1.95), 'badge-slate');
+            const vl = create3DLabel('0', new THREE.Vector3(x, 1.8, 0.8));
+            this.bitCols.push(col); this.bitValLbls.push(vl);
+          }
+          this.sync1A();
+          setLiveMessage('1A: Click trực tiếp vào từng cột 3D (hoặc chọn ô Octet 1–4 phía sau) để gạt bit 0 ↔ 1!', 'blue');
+        } else if (this.sub === '1b') {
+          this.scanIdx = -1; this.rowIp = []; this.rowMask = []; this.rowRes = [];
+          // Locked 192.168.10. block
+          const lk = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 0.9), new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.4 }));
+          lk.position.set(-5.6, 1.4, 0); moduleGroup.add(lk);
+          create3DLabel('🔒 192.168.10.<br><span class="text-[9px]">24 bit mạng cố định</span>', new THREE.Vector3(-5.6, 1.4, 0.65), 'badge-blue');
+
+          const mkRow = (arr, y, z) => {
+            for (let i = 0; i < 8; i++) {
+              const x = -3.0 + i * 1.1;
+              const m = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.58, 0.72), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3 }));
+              m.position.set(x, y, z); m.castShadow = true; moduleGroup.add(m);
+              const l = create3DLabel('0', new THREE.Vector3(x, y, z + 0.48));
+              arr.push({ m, l });
+            }
+          };
+          mkRow(this.rowIp, 2.5, 0); create3DLabel('IP (Octet 4)', new THREE.Vector3(6.2, 2.5, 0), 'badge-blue');
+          mkRow(this.rowMask, 1.5, 0); create3DLabel('Subnet Mask', new THREE.Vector3(6.2, 1.5, 0), 'badge-slate');
+          mkRow(this.rowRes, 0.5, 0); create3DLabel('Network ID', new THREE.Vector3(6.2, 0.5, 0), 'badge-green');
+
+          // Sliding orange glass wall
+          this.wall1b = new THREE.Mesh(new THREE.BoxGeometry(0.09, 3.2, 1.9), new THREE.MeshPhysicalMaterial({ color: 0xf97316, transparent: true, opacity: 0.5, roughness: 0.1 }));
+          this.wall1b.position.set(-1.35, 1.55, 0); moduleGroup.add(this.wall1b);
+          this.wallLbl1b = create3DLabel('← Mạng (giữ) | Host (đổi) →', new THREE.Vector3(-1.35, 3.45, 0), 'badge-orange');
+
+          // Scanner frame
+          this.scanner1b = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.9, 1.05), new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.25 }));
+          this.scanner1b.visible = false; moduleGroup.add(this.scanner1b);
+          this.scanLbl1b = create3DLabel('', new THREE.Vector3(0, 3.3, 0.6), 'badge-cyan'); this.scanLbl1b.visible = false;
+
+          this.sync1B();
+          setLiveMessage('1B: Đổi Prefix (/24–/28) để thấy vách ngăn trượt, rồi bấm "▶️ Chạy phép lọc Mask (AND)"!', 'orange');
+        } else {
+          this.walls1c = []; this.zoneLbls1c = []; this.pkt1c = null; this.anim1c = null;
+          // Road axis .0 -> .255
+          const road = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.16, 2.8), new THREE.MeshStandardMaterial({ color: 0xd1fae5, roughness: 0.6 }));
+          road.position.set(0, 0.08, 0.4); road.receiveShadow = true; road.userData.mat = road.material; moduleGroup.add(road);
+          this.road1c = road;
+
+          // Overpass Router
+          const r = createSimpleRouter(0, 2.8, -1.8, { infoBadge: 'Router DNU', infoTitle: 'Cầu vượt (Default Gateway)', infoDesc: 'Khi khác khu (khác subnet), gói tin phải bay vòng qua Router này!' });
+          r.scale.setScalar(0.8); moduleGroup.add(r);
+          create3DLabel('🚪 Router DNU (Cầu vượt)', new THREE.Vector3(0, 3.85, -1.8), 'badge-blue');
+
+          this.lapA = createLaptop(0, 0.16, 0.4, null, 0x38bdf8); this.lapA.scale.setScalar(0.55); moduleGroup.add(this.lapA);
+          this.lapALbl = create3DLabel('A .34', this.lapA, 'badge-blue', new THREE.Vector3(0, 1.4, 0));
+          this.lapB = createLaptop(0, 0.16, 0.4, null, 0xfdba74); this.lapB.scale.setScalar(0.55); moduleGroup.add(this.lapB);
+          this.lapBLbl = create3DLabel('B .70', this.lapB, 'badge-orange', new THREE.Vector3(0, 1.4, 0));
+
+          this.sync1C();
+          setLiveMessage('1C: Chọn /24 rồi đổi sang /26 để xem vách ngăn trồi lên, sau đó bấm "🚀 Thử gửi gói tin A → B"!', 'green');
+        }
+      },
+
+      sync1A() {
+        const val = this.octets[this.selOct];
+        const w = [128, 64, 32, 16, 8, 4, 2, 1];
+        this.octCards.forEach((c, i) => {
+          c.m.material.color.setHex(i === this.selOct ? 0xdbeafe : 0xf8fafc);
+          c.lbl.el.className = `label-3d ${i === this.selOct ? 'badge-blue' : ''}`;
+          c.lbl.el.innerHTML = `Octet ${i+1}<br><span class="text-sm font-extrabold">${this.octets[i]}</span>`;
+        });
+        const selX = -4.2 + this.selOct * 2.8;
+        this.octLines.forEach(l => moduleGroup.remove(l));
+        this.octLines = [
+          createDashedLine(new THREE.Vector3(selX, 2.65, -3.1), new THREE.Vector3(-4.2, 0.4, 0.8), 0x2563eb),
+          createDashedLine(new THREE.Vector3(selX, 2.65, -3.1), new THREE.Vector3(4.2, 0.4, 0.8), 0x2563eb)
+        ];
+        this.octLines.forEach(l => moduleGroup.add(l));
+
+        for (let i = 0; i < 8; i++) {
+          const is1 = ((val >> (7 - i)) & 1) === 1;
+          this.bitCols[i].scale.y = is1 ? 2.1 : 0.38;
+          this.bitCols[i].position.y = 0.25 + (is1 ? 1.05 : 0.19);
+          this.bitCols[i].material.color.setHex(is1 ? 0x2563eb : 0xcbd5e1);
+          this.bitValLbls[i].target.set(-4.2 + i * 1.2, is1 ? 2.75 : 1.05, 0.8);
+          this.bitValLbls[i].el.innerHTML = is1 ? `+${w[i]}` : '0';
+          this.bitValLbls[i].el.className = `label-3d ${is1 ? 'badge-blue' : ''}`;
+        }
+      },
+
+      sync1B() {
+        const nb = this.prefix1b - 24;
+        const mask = 256 - Math.pow(2, 32 - this.prefix1b);
+        const res = this.ip1b & mask;
+        for (let i = 0; i < 8; i++) {
+          const bi = (this.ip1b >> (7 - i)) & 1;
+          const bm = (mask >> (7 - i)) & 1;
+          const br = (res >> (7 - i)) & 1;
+          this.rowIp[i].m.material.color.setHex(i < nb ? 0x2563eb : 0xf97316);
+          this.rowIp[i].l.el.textContent = bi;
+          this.rowIp[i].l.el.className = `label-3d ${i < nb ? 'badge-blue' : 'badge-orange'}`;
+
+          this.rowMask[i].m.material.color.setHex(bm ? 0x1e293b : 0xcbd5e1);
+          this.rowMask[i].l.el.textContent = bm;
+          this.rowMask[i].l.el.className = `label-3d ${bm ? 'badge-slate' : ''}`;
+
+          const rev = this.scanIdx === -1 ? false : i <= this.scanIdx;
+          this.rowRes[i].m.material.color.setHex(rev ? (br ? 0x10b981 : 0x64748b) : 0xe2e8f0);
+          this.rowRes[i].l.el.textContent = rev ? br : '?';
+          this.rowRes[i].l.el.className = `label-3d ${rev ? (br ? 'badge-green' : 'badge-slate') : ''}`;
+        }
+        const wx = -3.55 + nb * 1.1;
+        this.wall1b.userData.targetX = wx;
+        this.wallLbl1b.target.set(wx, 3.45, 0);
+      },
+
+      runAnd1B(single = false) {
+        clearAllTimers();
+        const mask = 256 - Math.pow(2, 32 - this.prefix1b);
+        const stepFn = (i) => {
+          this.scanIdx = i; this.sync1B(); this.renderRight();
+          const bm = (mask >> (7 - i)) & 1;
+          const x = -3.0 + i * 1.1;
+          this.scanner1b.visible = true; this.scanner1b.position.set(x, 1.5, 0);
+          this.scanner1b.material.color.setHex(bm ? 0x2563eb : 0xf97316);
+          this.scanLbl1b.visible = true; this.scanLbl1b.target.set(x, 3.25, 0.7);
+          this.scanLbl1b.el.textContent = bm ? 'Mask=1 → Giữ' : 'Mask=0 → Về 0';
+          this.scanLbl1b.el.className = `label-3d ${bm ? 'badge-blue' : 'badge-orange'}`;
+        };
+        if (single) { stepFn((this.scanIdx + 1) % 8); return; }
+        for (let i = 0; i < 8; i++) schedule(() => stepFn(i), i * 420);
+        schedule(() => {
+          this.scanner1b.visible = false; this.scanLbl1b.visible = false;
+          setLiveMessage(`✅ Hoàn tất AND! Network ID = 192.168.10.${this.ip1b & mask}/${this.prefix1b}.`, 'green');
+        }, 8 * 420 + 200);
+      },
+
+      ipToX1C(v) { return -6.6 + (v / 255) * 13.2; },
+
+      sync1C() {
+        this.walls1c.forEach(w => moduleGroup.remove(w)); this.walls1c = [];
+        this.zoneLbls1c.forEach(remove3DLabel); this.zoneLbls1c = [];
+        const bs = Math.pow(2, 32 - this.prefix1c);
+        const cnt = 256 / bs;
+        if (this.prefix1c === 24) {
+          this.road1c.material.color.setHex(0xd1fae5);
+          this.zoneLbls1c.push(create3DLabel('192.168.10.0/24 (1 khu duy nhất: .0 → .255)', new THREE.Vector3(0, 0.25, 2.2), 'badge-green'));
+        } else {
+          this.road1c.material.color.setHex(0xf1f5f9);
+          for (let i = 1; i < cnt; i++) {
+            const x = this.ipToX1C(i * bs);
+            const h = this.prefix1c === 26 ? 1.85 : 0.95;
+            const wm = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 3.0), new THREE.MeshPhysicalMaterial({ color: 0xf97316, transparent: true, opacity: 0.65 }));
+            wm.position.set(x, h / 2, 0.4); moduleGroup.add(wm); this.walls1c.push(wm);
+          }
+          if (this.prefix1c === 26) {
+            ['Sinh viên (.0–.63)', 'Giảng viên (.64–.127)', 'Phòng máy (.128–.191)', 'Dự phòng (.192–.255)'].forEach((n, i) => {
+              const cx = (this.ipToX1C(i * 64) + this.ipToX1C(i * 64 + 63)) / 2;
+              this.zoneLbls1c.push(create3DLabel(n, new THREE.Vector3(cx, 0.25, 2.25)));
+            });
+          } else {
+            for (let i = 0; i < cnt; i += 2) {
+              this.zoneLbls1c.push(create3DLabel(`.${i*16}`, new THREE.Vector3(this.ipToX1C(i * 16), 0.25, 2.2)));
+            }
+          }
+        }
+        this.lapA.userData.tx = this.ipToX1C(this.ipA); this.lapALbl.el.textContent = `A .${this.ipA}`;
+        this.lapB.userData.tx = this.ipToX1C(this.ipB); this.lapBLbl.el.textContent = `B .${this.ipB}`;
+      },
+
+      send1C() {
+        if (this.pkt1c) { moduleGroup.remove(this.pkt1c); remove3DLabel(this.pkt1cLbl); this.pkt1c = null; }
+        const mask = 256 - Math.pow(2, 32 - this.prefix1c);
+        const same = (this.ipA & mask) === (this.ipB & mask);
+        const pA = new THREE.Vector3(this.ipToX1C(this.ipA), 0.85, 0.4);
+        const pB = new THREE.Vector3(this.ipToX1C(this.ipB), 0.85, 0.4);
+        this.pkt1c = createPacketMesh(same ? 0x10b981 : 0x2563eb, 0.42); moduleGroup.add(this.pkt1c);
+        this.pkt1cLbl = create3DLabel(same ? '✅ CÙNG MẠNG → Đi thẳng!' : 'Đang gửi...', this.pkt1c, same ? 'badge-green' : 'badge-blue', new THREE.Vector3(0, 0.55, 0));
+        if (same) {
+          this.anim1c = { path: [pA, pB], seg: 0, t: 0, spd: 1.0 };
+          setLiveMessage('✅ CÙNG MẠNG! Gói tin chạy thẳng từ A tới B (không cần Router).', 'green');
+        } else {
+          const mid = new THREE.Vector3((pA.x + pB.x) / 2, 0.85, 0.4);
+          const top = new THREE.Vector3(0, 3.0, -1.8);
+          this.anim1c = { path: [pA, mid, top, pB], seg: 0, t: 0, spd: 1.15, onHop: (s) => {
+            if (s === 1) {
+              spawnShockwave(mid, 0xef4444, 2.2, 3);
+              this.pkt1cLbl.el.textContent = '🚧 Bị chặn → Vòng qua Router!'; this.pkt1cLbl.el.className = 'label-3d badge-orange';
+            }
+          }};
+          setLiveMessage('🚧 KHÁC MẠNG! Gói tin đụng vách ngăn, phải bay vòng lên qua Router DNU để sang khu B!', 'orange');
+        }
+      },
+
+      renderUI() {
+        const tabs = `<div class="grid grid-cols-3 gap-1 border-b border-slate-100 pb-2">
+          <button data-s="1a" class="sub-btn py-1.5 rounded-lg text-[10px] font-bold border ${this.sub==='1a'?'active':'bg-white text-slate-600'}">1A. Đổi 8 bit</button>
+          <button data-s="1b" class="sub-btn py-1.5 rounded-lg text-[10px] font-bold border ${this.sub==='1b'?'active':'bg-white text-slate-600'}">1B. Mask/AND</button>
+          <button data-s="1c" class="sub-btn py-1.5 rounded-lg text-[10px] font-bold border ${this.sub==='1c'?'active':'bg-white text-slate-600'}">1C. Cùng/Khác</button>
+        </div>`;
+        let body = '';
+        if (this.sub === '1a') {
+          const v = this.octets[this.selOct];
+          body = `
+            <p class="text-[11px] font-bold text-slate-600">Ví dụ nhanh (Octet ${this.selOct+1}):</p>
+            <div class="flex flex-wrap gap-1">${[34,70,192,168,10,255,0].map(n => `<button data-n="${n}" class="m1a-q px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-xs font-mono font-bold">${n}</button>`).join('')}</div>
+            <p class="text-[11px] font-bold text-slate-600 pt-1">Gạt 8 bit (trái → phải):</p>
+            <div class="grid grid-cols-8 gap-0.5">${Array.from({length:8}, (_,i)=>{const b=(v>>(7-i))&1; return `<button data-b="${i}" class="m1a-b py-1.5 rounded font-mono text-xs font-extrabold ${b?'bg-blue-600 text-white':'bg-slate-200 text-slate-600'}">${b}</button>`;}).join('')}</div>`;
+        } else if (this.sub === '1b') {
+          body = `
+            <div class="flex gap-1">${[34,70,135].map(n=>`<button data-n="${n}" class="m1b-q flex-1 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-xs font-mono font-bold">.${n}</button>`).join('')}</div>
+            <div><div class="flex justify-between text-[11px] font-bold"><span>IP: 192.168.10.${this.ip1b}</span></div><input id="m1b-sl" type="range" min="0" max="255" value="${this.ip1b}" class="w-full accent-blue-600"/></div>
+            <div class="grid grid-cols-5 gap-1">${[24,25,26,27,28].map(p=>`<button data-p="${p}" class="m1b-p py-1 rounded-lg text-[10.5px] font-extrabold border ${this.prefix1b===p?'bg-orange-500 text-white border-orange-500':'bg-white'}">/${p}</button>`).join('')}</div>
+            <button id="m1b-run" class="w-full py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">▶️ Chạy phép lọc Mask (AND)</button>
+            <button id="m1b-one" class="w-full py-1.5 rounded-xl bg-blue-50 text-blue-800 text-xs font-bold">⏭️ Bước tiếp theo</button>`;
+        } else {
+          body = `
+            <div class="space-y-1">
+              <button id="m1c-p1" class="w-full text-left px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-[11px] font-bold">📌 Ví dụ Slide (.34 &amp; .70)</button>
+              <button id="m1c-p2" class="w-full text-left px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-[11px] font-bold">📌 Cùng khu /26 (.34 &amp; .50)</button>
+              <button id="m1c-p3" class="w-full text-left px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-[11px] font-bold">📌 Phòng máy (.34 &amp; .150)</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div><label class="text-[10px] font-bold text-blue-700">Máy A: .${this.ipA}</label><input id="m1c-a" type="range" min="1" max="254" value="${this.ipA}" class="w-full accent-blue-600"/></div>
+              <div><label class="text-[10px] font-bold text-orange-700">Máy B: .${this.ipB}</label><input id="m1c-b" type="range" min="1" max="254" value="${this.ipB}" class="w-full accent-orange-500"/></div>
+            </div>
+            <div class="grid grid-cols-3 gap-1">${[24,26,28].map(p=>`<button data-p="${p}" class="m1c-p py-1.5 rounded-lg text-xs font-extrabold border ${this.prefix1c===p?'bg-orange-500 text-white':'bg-white'}">/${p}</button>`).join('')}</div>
+            <button id="m1c-send" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md">🚀 Thử gửi gói tin A → B</button>`;
+        }
+        controlPanel.innerHTML = tabs + body;
+        controlPanel.querySelectorAll('.sub-btn').forEach(b => b.addEventListener('click', () => { this.sub = b.dataset.s; this.buildSub(); this.renderUI(); this.renderRight(); }));
+
+        if (this.sub === '1a') {
+          controlPanel.querySelectorAll('.m1a-q').forEach(b => b.addEventListener('click', () => { this.octets[this.selOct] = +b.dataset.n; this.sync1A(); this.renderUI(); this.renderRight(); }));
+          controlPanel.querySelectorAll('.m1a-b').forEach(b => b.addEventListener('click', () => { this.octets[this.selOct] ^= (1 << (7 - +b.dataset.b)); this.sync1A(); this.renderUI(); this.renderRight(); }));
+        } else if (this.sub === '1b') {
+          controlPanel.querySelectorAll('.m1b-q').forEach(b => b.addEventListener('click', () => { this.ip1b = +b.dataset.n; this.scanIdx = -1; this.sync1B(); this.renderUI(); this.renderRight(); }));
+          document.getElementById('m1b-sl').addEventListener('input', (e) => { this.ip1b = +e.target.value; this.scanIdx = -1; this.sync1B(); this.renderRight(); });
+          controlPanel.querySelectorAll('.m1b-p').forEach(b => b.addEventListener('click', () => { this.prefix1b = +b.dataset.p; this.scanIdx = -1; this.sync1B(); this.renderUI(); this.renderRight(); }));
+          document.getElementById('m1b-run').addEventListener('click', () => this.runAnd1B(false));
+          document.getElementById('m1b-one').addEventListener('click', () => this.runAnd1B(true));
+        } else {
+          document.getElementById('m1c-p1').addEventListener('click', () => { this.ipA = 34; this.ipB = 70; this.sync1C(); this.renderUI(); this.renderRight(); });
+          document.getElementById('m1c-p2').addEventListener('click', () => { this.ipA = 34; this.ipB = 50; this.sync1C(); this.renderUI(); this.renderRight(); });
+          document.getElementById('m1c-p3').addEventListener('click', () => { this.ipA = 34; this.ipB = 150; this.sync1C(); this.renderUI(); this.renderRight(); });
+          document.getElementById('m1c-a').addEventListener('input', (e) => { this.ipA = +e.target.value; this.sync1C(); this.renderRight(); });
+          document.getElementById('m1c-b').addEventListener('input', (e) => { this.ipB = +e.target.value; this.sync1C(); this.renderRight(); });
+          controlPanel.querySelectorAll('.m1c-p').forEach(b => b.addEventListener('click', () => { this.prefix1c = +b.dataset.p; this.sync1C(); this.renderUI(); this.renderRight(); }));
+          document.getElementById('m1c-send').addEventListener('click', () => this.send1C());
+        }
+      },
+
+      renderRight() {
+        if (this.sub === '1a') {
+          const v = this.octets[this.selOct], w = [128,64,32,16,8,4,2,1];
+          const terms = w.map((wt, i) => ((v >> (7 - i)) & 1) ? `<b class="text-blue-700">${wt}</b>` : `<span class="text-slate-400">0</span>`).join(' + ');
+          const bin32 = this.octets.map((o, i) => `<span class="${i===this.selOct?'bg-blue-600 text-white px-1 rounded font-bold':'text-slate-500'}">${o.toString(2).padStart(8,'0')}</span>`).join('.');
+          rightPanel.innerHTML = `
+            <h3 class="text-xs font-extrabold uppercase text-slate-800 border-b pb-1.5">🧮 Phép cộng nhị phân</h3>
+            <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-200 font-mono text-xs text-center">${v} = ${terms}</div>
+            <div class="p-2 rounded-xl bg-slate-50 border font-mono text-[9.5px] break-all text-center">${bin32}</div>
+            <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[10.5px]"><b>💡 Ghi nhớ:</b> Bit = 1 thì CỘNG trọng số; bit = 0 thì BỎ QUA. 8 bit biểu diễn tối đa 2<sup>8</sup> = 256 số (0–255).</div>`;
+        } else if (this.sub === '1b') {
+          const bs = Math.pow(2, 32 - this.prefix1b), mask = 256 - bs, net = this.ip1b & mask;
+          rightPanel.innerHTML = `
+            <h3 class="text-xs font-extrabold uppercase text-slate-800 border-b pb-1.5">⚡ Mẹo tính nhanh bước nhảy</h3>
+            <div class="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[10.5px]">Bước nhảy = <b>256 - ${mask} = ${bs}</b><br>Mask: <span class="font-mono">255.255.255.${mask}</span></div>
+            <div class="space-y-1.5 text-[10.5px]">
+              <div class="p-2 rounded-xl bg-blue-50 border border-blue-200">🔵 <b>Network:</b> <span class="font-mono font-bold">192.168.10.${net}</span></div>
+              <div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200">🟢 <b>Host:</b> <span class="font-mono font-bold">.${net+1} → .${net+bs-2}</span> (${bs-2} máy)</div>
+              <div class="p-2 rounded-xl bg-orange-50 border border-orange-200">🟠 <b>Broadcast:</b> <span class="font-mono font-bold">192.168.10.${net+bs-1}</span></div>
+            </div>`;
+        } else {
+          const bs = Math.pow(2, 32 - this.prefix1c), mask = 256 - bs;
+          const nA = this.ipA & mask, nB = this.ipB & mask, same = nA === nB;
+          rightPanel.innerHTML = `
+            <h3 class="text-xs font-extrabold uppercase text-slate-800 border-b pb-1.5">⚖️ So sánh 2 máy (/${this.prefix1c})</h3>
+            <div class="grid grid-cols-2 gap-1.5 text-[10px] font-mono">
+              <div class="p-2 rounded-xl bg-blue-50 border border-blue-200"><b class="font-sans text-blue-800">Máy A (.${this.ipA})</b><br>Dải: .${nA}–.${nA+bs-1}<br>Net: <b>.${nA}</b></div>
+              <div class="p-2 rounded-xl bg-orange-50 border border-orange-200"><b class="font-sans text-orange-800">Máy B (.${this.ipB})</b><br>Dải: .${nB}–.${nB+bs-1}<br>Net: <b>.${nB}</b></div>
+            </div>
+            <div class="p-2.5 rounded-xl text-center text-xs font-extrabold ${same?'bg-emerald-100 text-emerald-800':'bg-red-100 text-red-800'}">${same?'✅ CÙNG MẠNG (Đi thẳng)':'❌ KHÁC MẠNG (Qua Router)'}</div>
+            ${!same ? `<button id="m1c-go2" class="w-full py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Sang Phần 2: Xem Default Gateway →</button>` : ''}`;
+          const g2 = document.getElementById('m1c-go2');
+          if (g2) g2.addEventListener('click', () => switchModule(2, true));
+        }
+      },
+
+      update(dt) {
+        if (this.sub === '1b' && this.wall1b && this.wall1b.userData.targetX !== undefined) {
+          this.wall1b.position.x += (this.wall1b.userData.targetX - this.wall1b.position.x) * Math.min(1, dt * 8);
+        }
+        if (this.sub === '1c') {
+          if (this.lapA && this.lapA.userData.tx !== undefined) this.lapA.position.x += (this.lapA.userData.tx - this.lapA.position.x) * Math.min(1, dt * 8);
+          if (this.lapB && this.lapB.userData.tx !== undefined) this.lapB.position.x += (this.lapB.userData.tx - this.lapB.position.x) * Math.min(1, dt * 8);
+          if (this.anim1c && this.pkt1c) {
+            const a = this.anim1c; a.t += dt * a.spd;
+            if (a.t >= 1) {
+              a.t = 0; a.seg++;
+              if (a.onHop) a.onHop(a.seg);
+              if (a.seg >= a.path.length - 1) { this.pkt1c.position.copy(a.path[a.path.length - 1]); this.anim1c = null; return; }
+            }
+            this.pkt1c.position.lerpVectors(a.path[a.seg], a.path[a.seg + 1], a.t);
+          }
+        }
+      },
+      cleanup() { this.zoneLbls1c = []; }
+    };
+
+    /*************************************************************************
+     * MODULE 2: DEFAULT GATEWAY (ĐỔI MAC / GIỮ NGUYÊN IP)
+     *************************************************************************/
+    const Module2 = {
+      dest: '70', noGw: false, step: 0, pkt: null, macShell: null, pktLbl: null, anim: null, nodes: {},
+
+      getCameraPreset() { return { pos: new THREE.Vector3(0, 7.6, 18.0), target: new THREE.Vector3(0, 1.0, 0) }; },
+
+      init() {
+        this.step = 0; this.anim = null;
+        this.nodes = {
+          lapA: new THREE.Vector3(-6.2, 0.7, 1.8), lap50: new THREE.Vector3(-6.2, 0.7, -1.8),
+          swA: new THREE.Vector3(-3.3, 0.4, 0), gw: new THREE.Vector3(0, 0.7, 0),
+          swB: new THREE.Vector3(3.3, 0.4, 0), pc70: new THREE.Vector3(6.2, 0.7, 0)
+        };
+        moduleGroup.add(createZoneFloor(5.6, 5.8, -4.8, 0, 0xdbeafe, 0x2563eb)); create3DLabel('LAN SV: 192.168.10.0/26', new THREE.Vector3(-4.8, 0.2, 3.3), 'badge-blue');
+        moduleGroup.add(createZoneFloor(5.6, 3.6, 4.8, 0, 0xffedd5, 0xf97316)); create3DLabel('LAN GV: 192.168.10.64/26', new THREE.Vector3(4.8, 0.2, 2.2), 'badge-orange');
+
+        moduleGroup.add(createLaptop(-6.2, 0, 1.8)).scale.setScalar(0.7); create3DLabel('Laptop A (.34)', new THREE.Vector3(-6.2, 1.8, 1.8), 'badge-blue');
+        moduleGroup.add(createLaptop(-6.2, 0, -1.8, null, 0xd1fae5)).scale.setScalar(0.7); create3DLabel('Laptop Bạn (.50)', new THREE.Vector3(-6.2, 1.8, -1.8));
+        moduleGroup.add(createSwitchMesh(-3.3, 0, 0));
+
+        const r = createRouterWithPorts(0, 0, 0, 'Router DNU', [
+          { id: 'G0/0', fullName: 'GigabitEthernet0/0', ip: '192.168.10.1', mask: '255.255.255.192', cidr: '/26', angle: Math.PI },
+          { id: 'G0/1', fullName: 'GigabitEthernet0/1', ip: '192.168.10.65', mask: '255.255.255.192', cidr: '/26', angle: 0 }
+        ], { infoBadge: 'Default Gateway', infoTitle: 'Router DNU', infoDesc: 'Bóc vỏ MAC cũ, lồng vỏ MAC mới, giữ nguyên IP!' });
+        r.userData.setDetailedLabels(true); moduleGroup.add(r);
+        create3DLabel('Router DNU (GW)', new THREE.Vector3(0, 1.75, 0), 'badge-orange');
+
+        moduleGroup.add(createSwitchMesh(3.3, 0, 0));
+        moduleGroup.add(createLaptop(6.2, 0, 0, null, 0xfed7aa)).scale.setScalar(0.7); create3DLabel('PC GV (.70)', new THREE.Vector3(6.2, 1.8, 0));
+
+        moduleGroup.add(createCable(this.nodes.lapA, this.nodes.swA, 0x2563eb));
+        moduleGroup.add(createCable(this.nodes.lap50, this.nodes.swA, 0x2563eb));
+        moduleGroup.add(createCable(this.nodes.swA, r.userData.ports['G0/0'].anchor, 0x2563eb));
+        moduleGroup.add(createCable(r.userData.ports['G0/1'].anchor, this.nodes.swB, 0xf97316));
+        moduleGroup.add(createCable(this.nodes.swB, this.nodes.pc70, 0xf97316));
+
+        this.renderUI(); this.renderRight();
+        setLiveMessage('Chọn đích .50 hoặc .70 rồi bấm Gửi để xem Router đổi MAC và giữ nguyên IP 🔒!', 'blue');
+      },
+
+      clearPkt() { if (this.pkt) { moduleGroup.remove(this.pkt); remove3DLabel(this.pktLbl); this.pkt = null; } this.anim = null; },
+
+      runStep(s) {
+        const same = this.dest === '50'; this.step = s;
+        if (s === 1) {
+          this.clearPkt();
+          setLiveMessage(same ? 'Bước 1: Cùng subnet /26 → Gửi thẳng cho .50!' : 'Bước 1: Khác subnet /26 → Phải gửi tới Default Gateway 192.168.10.1!', same ? 'green' : 'orange');
+        } else if (s === 2) {
+          if (!same && this.noGw) {
+            spawnShockwave(this.nodes.lapA, 0xef4444, 3, 2.5);
+            setLiveMessage('❌ Network Unreachable! Không có Default Gateway để ra khỏi subnet.', 'red'); return;
+          }
+          this.clearPkt();
+          const g = new THREE.Group(); g.position.copy(this.nodes.lapA);
+          g.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.32), new THREE.MeshStandardMaterial({ color: 0x2563eb })));
+          const mac = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.6, 0.6), new THREE.MeshPhysicalMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+          g.add(mac); moduleGroup.add(g); this.pkt = g; this.macShell = mac;
+          this.pktLbl = create3DLabel(same ? 'MAC: A→50<br>🔒 IP: .34→.50' : 'MAC: A→GW<br>🔒 IP: .34→.70', g, 'badge-cyan', new THREE.Vector3(0, 0.7, 0));
+          this.anim = { path: [this.nodes.lapA, this.nodes.swA, same ? this.nodes.lap50 : this.nodes.gw], seg: 0, t: 0, spd: 1.4 };
+        } else if (s === 3 && !same && this.pkt) {
+          this.macShell.visible = false; this.pktLbl.el.innerHTML = '🗑️ Bóc MAC cũ!<br>🔒 IP: .34→.70'; this.pktLbl.el.className = 'label-3d badge-orange';
+          schedule(() => {
+            if (!this.macShell) return;
+            this.macShell.visible = true; this.macShell.material.color.setHex(0xf97316);
+            this.pktLbl.el.innerHTML = 'MAC: R_G0/1→GV<br>🔒 IP: .34→.70';
+          }, 950);
+          setLiveMessage('Bước 3: Router bóc/vứt vỏ MAC cũ, lồng vỏ MAC mới [R_G0/1 → PC_GV]. IP vẫn khóa 🔒!', 'orange');
+        } else if (s === 4 && !same && this.pkt) {
+          this.anim = { path: [this.nodes.gw, this.nodes.swB, this.nodes.pc70], seg: 0, t: 0, spd: 1.4 };
+          setLiveMessage('✅ Gói tin tới PC GV (.70) thành công!', 'green');
+        }
+        this.renderUI(); this.renderRight();
+      },
+
+      renderUI() {
+        controlPanel.innerHTML = `
+          <div class="flex justify-between items-center border-b pb-2"><h2 class="text-sm font-extrabold">Default Gateway</h2><span class="text-[10px] font-bold bg-orange-50 text-orange-700 px-2 py-0.5 rounded">192.168.10.1</span></div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-d="50" class="m2-d py-2 rounded-xl text-xs font-bold border ${this.dest==='50'?'bg-emerald-600 text-white':'bg-slate-50'}">Bạn (.50)</button>
+            <button data-d="70" class="m2-d py-2 rounded-xl text-xs font-bold border ${this.dest==='70'?'bg-orange-500 text-white':'bg-slate-50'}">PC GV (.70)</button>
+          </div>
+          <label class="flex items-center justify-between p-2 rounded-xl bg-red-50 border border-red-100 cursor-pointer"><span class="text-xs font-bold text-red-700">⚠️ Tắt Default Gateway</span><input id="m2-ng" type="checkbox" class="w-4 h-4 accent-red-600" ${this.noGw?'checked':''}/></label>
+          <div class="flex gap-1.5">
+            <button id="m2-auto" class="flex-1 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">▶️ Gửi tự động</button>
+            <button id="m2-next" class="px-2.5 py-2 rounded-xl bg-blue-100 text-blue-800 text-xs font-bold">⏭️</button>
+            <button id="m2-rst" class="px-2.5 py-2 rounded-xl bg-slate-100 text-xs font-bold">↺</button>
+          </div>`;
+        controlPanel.querySelectorAll('.m2-d').forEach(b => b.addEventListener('click', () => { clearAllTimers(); this.dest = b.dataset.d; this.step = 0; this.clearPkt(); this.renderUI(); this.renderRight(); }));
+        document.getElementById('m2-ng').addEventListener('change', (e) => { this.noGw = e.target.checked; });
+        document.getElementById('m2-next').addEventListener('click', () => { clearAllTimers(); this.runStep(this.step < 4 ? this.step + 1 : 1); });
+        document.getElementById('m2-auto').addEventListener('click', () => {
+          clearAllTimers(); this.runStep(1);
+          schedule(() => this.runStep(2), 1100);
+          schedule(() => this.runStep(3), 2600);
+          schedule(() => this.runStep(4), 4300);
+        });
+        document.getElementById('m2-rst').addEventListener('click', () => { clearAllTimers(); this.step = 0; this.clearPkt(); this.renderUI(); this.renderRight(); });
+      },
+
+      renderRight() {
+        const same = this.dest === '50';
+        rightPanel.innerHTML = `
+          <h3 class="text-xs font-extrabold uppercase text-slate-800 border-b pb-1.5">🔄 So sánh Header theo chặng</h3>
+          <div class="space-y-1.5 text-[10.5px] font-mono">
+            <div class="p-2 rounded-xl bg-cyan-50 border border-cyan-200"><b class="font-sans text-cyan-800">Chặng 1:</b><br>MAC: <b>${same?'A → 50':'A → GW'}</b> | IP: <b class="text-blue-700">🔒 .34 → .${this.dest}</b></div>
+            ${!same ? `<div class="p-2 rounded-xl bg-orange-50 border border-orange-200"><b class="font-sans text-orange-800">Chặng 2 (Sau Router):</b><br>MAC: <b>R_G0/1 → GV</b> | IP: <b class="text-blue-700">🔒 .34 → .70</b></div>` : ''}
+          </div>`;
+      },
+
+      update(dt) {
+        if (!this.anim || !this.pkt) return;
+        const a = this.anim; a.t += dt * a.spd;
+        if (a.t >= 1) { a.t = 0; a.seg++; if (a.seg >= a.path.length - 1) { this.pkt.position.copy(a.path[a.path.length - 1]); this.anim = null; return; } }
+        this.pkt.position.lerpVectors(a.path[a.seg], a.path[a.seg + 1], a.t);
+      },
+      cleanup() { this.clearPkt(); }
+    };
+
+    /*************************************************************************
+     * MODULE 3: ĐỊNH TUYẾN (ROUTING) — CHUẨN CISCO PACKET TRACER
+     *************************************************************************/
+    const Module3 = {
+      sub: '3a', // '3a' | '3b' | '3c' | '3d'
+      showPortIp: true, cliMode: false, guideOpen: true, routers: {}, cables: {}, activeRow: -1, scanRow: -1, winRow: -1, packets: [],
+      // 3A
+      ip3a: '8.8.8.8', extra28: false,
+      // 3B
+      viewR3b: 'R1', staticCfg: false, staticCut: false,
+      // 3C
+      viewR3c: 'R1', ripStep: 1, ripCut: false, ripMsg: 'Mỗi Router chỉ có 3 dòng C (Connected, 0 hop).',
+      // 3D
+      traceIdx: 0, traceLog: [], hopPts: [],
+      hops: [
+        { no: 1, ip: '192.168.10.1', rtt: '1 ms' }, { no: 2, ip: '10.0.0.1', rtt: '3 ms' },
+        { no: 3, ip: '171.244.1.1', rtt: '7 ms' }, { no: 4, ip: '110.45.0.1', rtt: '14 ms' },
+        { no: 5, ip: '113.23.10.5', rtt: '18 ms' }, { no: 6, ip: '72.14.194.1', rtt: '23 ms' },
+        { no: 7, ip: '108.170.250.1', rtt: '27 ms' }, { no: 8, ip: '8.8.8.8', rtt: '30 ms' }
+      ],
+
+      getCameraPreset() { return { pos: new THREE.Vector3(0, 8.8, 19.5), target: new THREE.Vector3(0, 0.8, 0) }; },
+
+      init() { this.buildSub(); this.renderUI(); this.renderRight(); },
+
+      clearAllPortHighlights() {
+        Object.values(this.routers).forEach(r => r.userData.clearHighlights());
+        Object.values(this.cables).forEach(c => c.material.color.setHex(c.userData.baseColor));
+      },
+
+      highlightRouteRow(row) {
+        this.clearAllPortHighlights();
+        if (!row) return;
+        const r = this.routers[row.router];
+        if (r && row.exit) r.userData.highlightPort(row.exit, 'exit', `📤 CỔNG RA: ${row.exit}`);
+        if (row.nhRouter && row.nhPort && this.routers[row.nhRouter]) {
+          this.routers[row.nhRouter].userData.highlightPort(row.nhPort, 'nexthop', `👉 NEXT-HOP: ${row.nh}`);
+        }
+        if (row.cable && this.cables[row.cable]) this.cables[row.cable].material.color.setHex(0x06b6d4);
+      },
+
+      buildSub() {
+        clearAllTimers(); disposeModuleGroup(); clearAllLabels();
+        this.routers = {}; this.cables = {}; this.packets = []; this.activeRow = -1; this.scanRow = -1; this.winRow = -1;
+
+        if (this.sub === '3a') {
+          const r1 = createRouterWithPorts(0, 0, 0, 'R1', [
+            { id: 'G0/0', fullName: 'GigabitEthernet0/0', ip: '192.168.10.1', mask: '255.255.255.192', cidr: '/26', angle: Math.PI },
+            { id: 'G0/1', fullName: 'GigabitEthernet0/1', ip: '10.0.0.1', mask: '255.255.255.252', cidr: '/30', angle: 0 },
+            { id: 'G0/2', fullName: 'GigabitEthernet0/2', ip: '203.0.113.1', mask: '255.255.255.0', cidr: '/24', angle: -Math.PI / 2 }
+          ]);
+          const risp = createRouterWithPorts(6.0, 0, 0, 'R_ISP', [
+            { id: 'G0/0', fullName: 'GigabitEthernet0/0', ip: '10.0.0.2', mask: '255.255.255.252', cidr: '/30', angle: Math.PI }
+          ], null, 0x0284c7);
+          r1.userData.setDetailedLabels(this.showPortIp); risp.userData.setDetailedLabels(this.showPortIp);
+          moduleGroup.add(r1, risp); this.routers = { R1: r1, R_ISP: risp };
+          create3DLabel('R1 (DNU)', new THREE.Vector3(0, 1.85, 0), 'badge-blue');
+          create3DLabel('R_ISP → Internet', new THREE.Vector3(6.0, 1.85, 0), 'badge-slate');
+
+          moduleGroup.add(createZoneFloor(3.6, 3.0, -5.8, 0, 0xdbeafe, 0x2563eb));
+          moduleGroup.add(createLaptop(-5.8, 0, 0)).scale.setScalar(0.65); create3DLabel('LAN SV .0/26<br>PC .34', new THREE.Vector3(-5.8, 1.8, 0));
+          moduleGroup.add(createZoneFloor(3.4, 2.8, 0, -5.2, 0xffedd5, 0xf97316));
+          moduleGroup.add(createServerRack(0, 0, -5.2)).scale.setScalar(0.62); create3DLabel('DMZ .113.0/24<br>Server .50', new THREE.Vector3(0, 2.5, -5.2), 'badge-orange');
+
+          this.cables.sv = createCable(new THREE.Vector3(-4.8, 0.27, 0), r1.userData.ports['G0/0'].anchor, 0x2563eb);
+          this.cables.isp = createCable(r1.userData.ports['G0/1'].anchor, risp.userData.ports['G0/0'].anchor, 0x10b981);
+          this.cables.dmz = createCable(r1.userData.ports['G0/2'].anchor, new THREE.Vector3(0, 0.27, -4.2), 0xf97316);
+          Object.values(this.cables).forEach(c => moduleGroup.add(c));
+          setLiveMessage('3A: Di chuột lên từng dòng bảng định tuyến R1 để xem hình 3D tự tô sáng Cổng ra & Next-hop!', 'blue');
+        } else if (this.sub === '3b') {
+          const r1 = createRouterWithPorts(-3.0, 0, 0, 'R1', [
+            { id: 'G0/0', ip: '192.168.1.1', mask: '255.255.255.0', cidr: '/24', angle: Math.PI },
+            { id: 'G0/1', ip: '10.0.0.1', mask: '255.255.255.252', cidr: '/30', angle: 0, up: !this.staticCut }
+          ]);
+          const r2 = createRouterWithPorts(3.0, 0, 0, 'R2', [
+            { id: 'G0/0', ip: '10.0.0.2', mask: '255.255.255.252', cidr: '/30', angle: Math.PI, up: !this.staticCut },
+            { id: 'G0/1', ip: '192.168.2.1', mask: '255.255.255.0', cidr: '/24', angle: 0 }
+          ]);
+          r1.userData.setDetailedLabels(this.showPortIp); r2.userData.setDetailedLabels(this.showPortIp);
+          moduleGroup.add(r1, r2); this.routers = { R1: r1, R2: r2 };
+          create3DLabel('R1', new THREE.Vector3(-3.0, 1.8, 0), 'badge-blue'); create3DLabel('R2', new THREE.Vector3(3.0, 1.8, 0), 'badge-blue');
+          moduleGroup.add(createLaptop(-7.2, 0, 0)).scale.setScalar(0.6); create3DLabel('PC0 (.1.10)', new THREE.Vector3(-7.2, 1.6, 0));
+          moduleGroup.add(createLaptop(7.2, 0, 0)).scale.setScalar(0.6); create3DLabel('PC1 (.2.10)', new THREE.Vector3(7.2, 1.6, 0));
+          this.cables.l1 = createCable(new THREE.Vector3(-6.4, 0.27, 0), r1.userData.ports['G0/0'].anchor, 0x2563eb);
+          this.cables.wan = createCable(r1.userData.ports['G0/1'].anchor, r2.userData.ports['G0/0'].anchor, this.staticCut ? 0xef4444 : 0x10b981, 0.08);
+          this.cables.l2 = createCable(r2.userData.ports['G0/1'].anchor, new THREE.Vector3(6.4, 0.27, 0), 0xf97316);
+          Object.values(this.cables).forEach(c => moduleGroup.add(c));
+          setLiveMessage('3B: Bấm gõ lệnh ip route, rồi thử Ping PC0 → PC1 hoặc thử gõ sai Next-hop 10.0.0.1!', 'orange');
+        } else if (this.sub === '3c') {
+          const r1 = createRouterWithPorts(-3.8, 0, -2.0, 'R1', [
+            { id: 'G0/0', ip: '192.168.1.1', cidr: '/24', angle: Math.PI },
+            { id: 'G0/1', ip: '10.0.12.1', cidr: '/30', angle: 0, up: !this.ripCut },
+            { id: 'G0/2', ip: '10.0.13.1', cidr: '/30', angle: 0.9 }
+          ]);
+          const r2 = createRouterWithPorts(3.8, 0, -2.0, 'R2', [
+            { id: 'G0/0', ip: '10.0.12.2', cidr: '/30', angle: Math.PI, up: !this.ripCut },
+            { id: 'G0/1', ip: '10.0.23.1', cidr: '/30', angle: Math.PI - 0.9 },
+            { id: 'G0/2', ip: '192.168.2.1', cidr: '/24', angle: 0 }
+          ]);
+          const r3 = createRouterWithPorts(0, 0, 3.2, 'R3', [
+            { id: 'G0/0', ip: '10.0.13.2', cidr: '/30', angle: -Math.PI + 0.9 },
+            { id: 'G0/1', ip: '10.0.23.2', cidr: '/30', angle: -0.9 },
+            { id: 'G0/2', ip: '192.168.3.1', cidr: '/24', angle: Math.PI / 2 }
+          ], null, 0x0d9488);
+          [r1, r2, r3].forEach(r => { r.userData.setDetailedLabels(this.showPortIp); moduleGroup.add(r); });
+          this.routers = { R1: r1, R2: r2, R3: r3 };
+          create3DLabel('R1 (LAN A .1.0)', new THREE.Vector3(-3.8, 1.9, -2.0), 'badge-blue');
+          create3DLabel('R2 (LAN B .2.0)', new THREE.Vector3(3.8, 1.9, -2.0), 'badge-blue');
+          create3DLabel('R3 (LAN C .3.0)', new THREE.Vector3(0, 1.9, 3.2), 'badge-teal');
+          this.cables.r12 = createCable(r1.userData.ports['G0/1'].anchor, r2.userData.ports['G0/0'].anchor, this.ripCut ? 0xef4444 : 0x2563eb, 0.09);
+          this.cables.r13 = createCable(r1.userData.ports['G0/2'].anchor, r3.userData.ports['G0/0'].anchor, 0x10b981, 0.08);
+          this.cables.r23 = createCable(r2.userData.ports['G0/1'].anchor, r3.userData.ports['G0/1'].anchor, 0x10b981, 0.08);
+          Object.values(this.cables).forEach(c => moduleGroup.add(c));
+          setLiveMessage('3C (RIPv2): Bấm Bước 1 → 3 để xem Bellman-Ford (+1 hop), rồi cắt cáp R1–R2!', 'green');
+        } else {
+          this.traceIdx = 0; this.traceLog = []; this.hopPts = [];
+          moduleGroup.add(createLaptop(-7.8, 0, 0.6)).scale.setScalar(0.55); create3DLabel('Laptop .34', new THREE.Vector3(-7.8, 1.5, 0.6));
+          let prev = new THREE.Vector3(-7.0, 0.35, 0.6);
+          this.hops.forEach((h, i) => {
+            const x = -5.6 + i * 1.85, z = Math.sin(i * 0.7) * 1.5;
+            const p = new THREE.Vector3(x, 0.35, z); this.hopPts.push(p);
+            const m = i < 2
+              ? createRouterWithPorts(x, 0, z, i===0?'R_DNU':'R_ISP', [{ id: 'G0/0', ip: h.ip, angle: Math.PI }, { id: 'G0/1', ip: '', angle: 0 }])
+              : (i < 7 ? createSimpleRouter(x, 0, z) : createServerRack(x, 0, z));
+            m.scale.setScalar(i < 2 ? 0.55 : 0.45); moduleGroup.add(m);
+            create3DLabel(`#${h.no} ${h.ip}`, new THREE.Vector3(x, 1.35, z), i===7?'badge-green':'');
+            moduleGroup.add(createCable(prev, p, 0x0284c7, 0.05)); prev = p;
+          });
+          setLiveMessage('3D (Traceroute): Bắn Probe TTL = 1 → 8 để xem ICMP Time Exceeded!', 'blue');
+        }
+      },
+
+      getRows3A() {
+        const list = [
+          { router: 'R1', c: 'C', net: '192.168.10.0/26', bits: 26, nh: 'Trực tiếp', exit: 'G0/0', cable: 'sv', note: 'Mạng SV', match: ip => ip.startsWith('192.168.10.') },
+          { router: 'R1', c: 'C', net: '10.0.0.0/30', bits: 30, nh: 'Trực tiếp', exit: 'G0/1', cable: 'isp', note: 'Tới ISP', match: ip => ip.startsWith('10.0.0.') },
+          { router: 'R1', c: 'C', net: '203.0.113.0/24', bits: 24, nh: 'Trực tiếp', exit: 'G0/2', cable: 'dmz', note: 'Mạng DMZ', match: ip => ip.startsWith('203.0.113.') },
+          { router: 'R1', c: 'O', net: '0.0.0.0/0', bits: 0, nh: '10.0.0.2', nhRouter: 'R_ISP', nhPort: 'G0/0', exit: 'G0/1', cable: 'isp', note: 'Default', match: () => true }
+        ];
+        if (this.extra28) list.splice(3, 0, { router: 'R1', c: 'S', net: '203.0.113.48/28', bits: 28, nh: '10.0.0.2', nhRouter: 'R_ISP', nhPort: 'G0/0', exit: 'G0/1', cable: 'isp', note: 'LPM phụ', match: ip => ip === '203.0.113.50' });
+        return list;
+      },
+
+      getRows3B() {
+        if (this.viewR3b === 'R1') {
+          const r = [
+            { router: 'R1', c: 'C', net: '192.168.1.0/24', nh: 'Trực tiếp', exit: 'G0/0', cable: 'l1' },
+            { router: 'R1', c: 'C', net: '10.0.0.0/30', nh: 'Trực tiếp', exit: 'G0/1', cable: 'wan' }
+          ];
+          if (this.staticCfg) r.push({ router: 'R1', c: 'S', net: '192.168.2.0/24', nh: '10.0.0.2', nhRouter: 'R2', nhPort: 'G0/0', exit: 'G0/1', cable: 'wan' });
+          return r;
+        }
+        const r = [
+          { router: 'R2', c: 'C', net: '10.0.0.0/30', nh: 'Trực tiếp', exit: 'G0/0', cable: 'wan' },
+          { router: 'R2', c: 'C', net: '192.168.2.0/24', nh: 'Trực tiếp', exit: 'G0/1', cable: 'l2' }
+        ];
+        if (this.staticCfg) r.push({ router: 'R2', c: 'S', net: '192.168.1.0/24', nh: '10.0.0.1', nhRouter: 'R1', nhPort: 'G0/1', exit: 'G0/0', cable: 'wan' });
+        return r;
+      },
+
+      getRows3C() {
+        const s = this.ripStep, cut = this.ripCut;
+        if (this.viewR3c === 'R1') {
+          const r = [
+            { router: 'R1', c: 'C', net: '192.168.1.0/24', hop: '0', nh: 'Trực tiếp', exit: 'G0/0' },
+            { router: 'R1', c: 'C', net: '10.0.12.0/30', hop: '0', nh: 'Trực tiếp', exit: 'G0/1', cable: 'r12' },
+            { router: 'R1', c: 'C', net: '10.0.13.0/30', hop: '0', nh: 'Trực tiếp', exit: 'G0/2', cable: 'r13' }
+          ];
+          if (s >= 2) {
+            r.push(cut
+              ? { router: 'R1', c: 'R', net: '192.168.2.0/24', hop: '2', nh: '10.0.13.2', nhRouter: 'R3', nhPort: 'G0/0', exit: 'G0/2', cable: 'r13' }
+              : { router: 'R1', c: 'R', net: '192.168.2.0/24', hop: '1', nh: '10.0.12.2', nhRouter: 'R2', nhPort: 'G0/0', exit: 'G0/1', cable: 'r12' });
+            r.push({ router: 'R1', c: 'R', net: '192.168.3.0/24', hop: '1', nh: '10.0.13.2', nhRouter: 'R3', nhPort: 'G0/0', exit: 'G0/2', cable: 'r13' });
+          }
+          return r;
+        }
+        if (this.viewR3c === 'R2') {
+          const r = [
+            { router: 'R2', c: 'C', net: '192.168.2.0/24', hop: '0', nh: 'Trực tiếp', exit: 'G0/2' },
+            { router: 'R2', c: 'C', net: '10.0.12.0/30', hop: '0', nh: 'Trực tiếp', exit: 'G0/0', cable: 'r12' },
+            { router: 'R2', c: 'C', net: '10.0.23.0/30', hop: '0', nh: 'Trực tiếp', exit: 'G0/1', cable: 'r23' }
+          ];
+          if (s >= 2) {
+            r.push({ router: 'R2', c: 'R', net: '192.168.1.0/24', hop: cut ? '2' : '1', nh: cut ? '10.0.23.2' : '10.0.12.1', nhRouter: cut ? 'R3' : 'R1', nhPort: cut ? 'G0/1' : 'G0/1', exit: cut ? 'G0/1' : 'G0/0', cable: cut ? 'r23' : 'r12' });
+            r.push({ router: 'R2', c: 'R', net: '192.168.3.0/24', hop: '1', nh: '10.0.23.2', nhRouter: 'R3', nhPort: 'G0/1', exit: 'G0/1', cable: 'r23' });
+          }
+          return r;
+        }
+        const r = [
+          { router: 'R3', c: 'C', net: '192.168.3.0/24', hop: '0', nh: 'Trực tiếp', exit: 'G0/2' },
+          { router: 'R3', c: 'C', net: '10.0.13.0/30', hop: '0', nh: 'Trực tiếp', exit: 'G0/0', cable: 'r13' },
+          { router: 'R3', c: 'C', net: '10.0.23.0/30', hop: '0', nh: 'Trực tiếp', exit: 'G0/1', cable: 'r23' }
+        ];
+        if (s >= 2) {
+          r.push({ router: 'R3', c: 'R', net: '192.168.1.0/24', hop: '1', nh: '10.0.13.1', nhRouter: 'R1', nhPort: 'G0/2', exit: 'G0/0', cable: 'r13' });
+          r.push({ router: 'R3', c: 'R', net: '192.168.2.0/24', hop: '1', nh: '10.0.23.1', nhRouter: 'R2', nhPort: 'G0/1', exit: 'G0/1', cable: 'r23' });
+        }
+        return r;
+      },
+
+      renderUI() {
+        const tabs = `<div class="grid grid-cols-4 gap-1 border-b pb-2">${[['3a','3A. LPM'],['3b','3B. Static'],['3c','3C. RIPv2'],['3d','3D. Trace']].map(([k,v])=>`<button data-s="${k}" class="sub-btn py-1.5 rounded-lg text-[10px] font-bold border ${this.sub===k?'active':'bg-white text-slate-600'}">${v}</button>`).join('')}</div>`;
+        const portChk = this.sub !== '3d' ? `<label class="flex items-center gap-2 text-[11px] font-semibold text-slate-600 cursor-pointer"><input id="m3-pip" type="checkbox" class="accent-blue-600" ${this.showPortIp?'checked':''}/> Hiện IP chi tiết trên cổng</label>` : '';
+        let body = '';
+        if (this.sub === '3a') {
+          body = `
+            <select id="m3a-ip" class="w-full p-2 rounded-xl border text-xs font-mono font-bold bg-slate-50">
+              ${['8.8.8.8','203.0.113.50','192.168.10.50','10.0.0.2'].map(ip=>`<option ${this.ip3a===ip?'selected':''}>${ip}</option>`).join('')}
+            </select>
+            <label class="flex items-center gap-2 text-[10.5px] bg-amber-50 p-1.5 rounded-lg border border-amber-200 cursor-pointer"><input id="m3a-28" type="checkbox" ${this.extra28?'checked':''}/> Thêm tuyến phụ /28 (test LPM)</label>
+            <button id="m3a-go" class="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold">▶️ Gửi &amp; Tra bảng R1</button>`;
+        } else if (this.sub === '3b') {
+          body = `
+            <div class="p-2 rounded-xl bg-slate-900 text-[9.5px] font-mono text-white">R1(config)# ip route <span class="text-cyan-400">192.168.2.0</span> <span class="text-emerald-400">255.255.255.0</span> <span class="text-orange-400">10.0.0.2</span></div>
+            <button id="m3b-cfg" class="w-full py-2 rounded-xl bg-orange-500 text-white text-xs font-bold">1. Admin gõ lệnh ip route</button>
+            <button id="m3b-ping" class="w-full py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">2. Ping PC0 → PC1</button>
+            <button id="m3b-bad" class="w-full py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">⚠️ Thử gõ sai Next-hop (10.0.0.1)</button>
+            <button id="m3b-cut" class="w-full py-1.5 rounded-xl border text-xs font-bold ${this.staticCut?'bg-red-600 text-white':'bg-red-50 text-red-700 border-red-200'}">${this.staticCut?'🔧 Nối lại cáp':'✂️ Cắt cáp 10.0.0.0/30'}</button>`;
+        } else if (this.sub === '3c') {
+          body = `
+            <div class="p-1.5 rounded-lg bg-slate-900 text-emerald-400 font-mono text-[9px]">router rip • version 2 • no auto-summary</div>
+            <button id="m3c-s1" class="w-full text-left px-2 py-1.5 rounded-xl text-xs font-bold border ${this.ripStep===1?'bg-blue-600 text-white':'bg-slate-50'}">1. Trạng thái ban đầu (chỉ C)</button>
+            <button id="m3c-s2" class="w-full text-left px-2 py-1.5 rounded-xl text-xs font-bold border ${this.ripStep===2?'bg-emerald-600 text-white':'bg-emerald-50 text-emerald-800'}">2. Trao đổi RIPv2 (Vòng 1)</button>
+            <button id="m3c-s3" class="w-full text-left px-2 py-1.5 rounded-xl text-xs font-bold border ${this.ripStep===3?'bg-blue-600 text-white':'bg-blue-50 text-blue-800'}">3. So sánh &amp; Hội tụ (Vòng 2)</button>
+            <button id="m3c-cut" class="w-full py-1.5 rounded-xl border text-xs font-bold ${this.ripCut?'bg-red-600 text-white':'bg-red-50 text-red-700 border-red-200'}">${this.ripCut?'🔧 Nối lại cáp R1–R2':'✂️ Cắt cáp R1–R2 (Poisoning)'}</button>
+            <button id="m3c-go" class="w-full py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">▶️ Gửi gói LAN A → LAN B</button>`;
+        } else {
+          body = `
+            <button id="m3d-1" class="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold">⏭️ Bắn TTL tiếp theo</button>
+            <button id="m3d-all" class="w-full py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">▶️ Chạy toàn bộ 8 hop</button>`;
+        }
+        controlPanel.innerHTML = tabs + portChk + body;
+        controlPanel.querySelectorAll('.sub-btn').forEach(b => b.addEventListener('click', () => { this.sub = b.dataset.s; this.buildSub(); this.renderUI(); this.renderRight(); }));
+        const pip = document.getElementById('m3-pip');
+        if (pip) pip.addEventListener('change', (e) => { this.showPortIp = e.target.checked; Object.values(this.routers).forEach(r => r.userData.setDetailedLabels(this.showPortIp)); });
+
+        if (this.sub === '3a') {
+          document.getElementById('m3a-ip').addEventListener('change', (e) => { this.ip3a = e.target.value; });
+          document.getElementById('m3a-28').addEventListener('change', (e) => { this.extra28 = e.target.checked; this.renderRight(); });
+          document.getElementById('m3a-go').addEventListener('click', () => {
+            clearAllTimers(); const rows = this.getRows3A(); let best = -1, bb = -1;
+            rows.forEach((r, i) => schedule(() => {
+              this.scanRow = i; this.renderRight();
+              if (r.match(this.ip3a) && r.bits > bb) { bb = r.bits; best = i; }
+            }, i * 380));
+            schedule(() => {
+              this.scanRow = -1; this.winRow = best; this.renderRight(); this.highlightRouteRow(rows[best]);
+              const destPt = rows[best].exit === 'G0/0' ? new THREE.Vector3(-5.8, 0.7, 0) : (rows[best].exit === 'G0/2' ? new THREE.Vector3(0, 0.7, -5.2) : new THREE.Vector3(6.0, 0.7, 0));
+              const m = createPacketMesh(0x10b981, 0.42); moduleGroup.add(m);
+              this.packets.push({ m, l: create3DLabel(`Khớp /${bb} → ${rows[best].exit}`, m, 'badge-green', new THREE.Vector3(0,0.55,0)), path: [new THREE.Vector3(0,0.7,0), destPt], seg: 0, t: 0, spd: 1.2 });
+              setLiveMessage(`✅ LPM chọn ${rows[best].net} (${bb} bit) → ra ${rows[best].exit}!`, 'green');
+            }, rows.length * 380 + 150);
+          });
+        } else if (this.sub === '3b') {
+          document.getElementById('m3b-cfg').addEventListener('click', () => { this.staticCfg = true; this.renderRight(); setLiveMessage('👨‍💻 Admin đã nhập lệnh ip route cho R1 & R2!', 'orange'); });
+          document.getElementById('m3b-bad').addEventListener('click', () => {
+            this.clearAllPortHighlights(); this.routers.R1.userData.highlightPort('G0/1', 'err', '❌ Chính R1!');
+            setLiveMessage('⚠️ Bẫy Packet Tracer! 10.0.0.1 là IP của CHÍNH R1, không phải hàng xóm R2 (10.0.0.2)!', 'red');
+          });
+          document.getElementById('m3b-cut').addEventListener('click', () => {
+            this.staticCut = !this.staticCut;
+            this.routers.R1.userData.setPortUp('G0/1', !this.staticCut); this.routers.R2.userData.setPortUp('G0/0', !this.staticCut);
+            this.cables.wan.material.color.setHex(this.staticCut ? 0xef4444 : 0x10b981); this.cables.wan.userData.baseColor = this.staticCut ? 0xef4444 : 0x10b981;
+            this.renderUI();
+          });
+          document.getElementById('m3b-ping').addEventListener('click', () => {
+            const p0 = new THREE.Vector3(-7.2,0.7,0), r1 = new THREE.Vector3(-3,0.7,0), r2 = new THREE.Vector3(3,0.7,0), p1 = new THREE.Vector3(7.2,0.7,0);
+            const m = createPacketMesh(0x2563eb, 0.36); moduleGroup.add(m);
+            if (!this.staticCfg || this.staticCut) {
+              this.packets.push({ m, l: create3DLabel(this.staticCut?'❌ Cáp đứt!':'❌ Thiếu route!', m, 'badge-red', new THREE.Vector3(0,0.5,0)), path: [p0, r1], seg: 0, t: 0, spd: 1.4, onDone: () => spawnShockwave(r1, 0xef4444, 1.8, 3) });
+            } else {
+              this.packets.push({ m, l: create3DLabel('Ping ✓', m, 'badge-green', new THREE.Vector3(0,0.5,0)), path: [p0, r1, r2, p1, r2, r1, p0], seg: 0, t: 0, spd: 1.8 });
+            }
+          });
+        } else if (this.sub === '3c') {
+          const r1 = new THREE.Vector3(-3.8,0.7,-2), r2 = new THREE.Vector3(3.8,0.7,-2), r3 = new THREE.Vector3(0,0.7,3.2);
+          document.getElementById('m3c-s1').addEventListener('click', () => { this.ripStep = 1; this.ripMsg = 'Mỗi Router chỉ có 3 dòng C (Connected, 0 hop).'; this.renderUI(); this.renderRight(); });
+          document.getElementById('m3c-s2').addEventListener('click', () => {
+            this.ripStep = 2; this.ripMsg = 'Vòng 1: 0 + 1 = 1 hop → R1 học LAN B qua 10.0.12.2 (G0/1)!';
+            [r1,r2,r3].forEach(p => spawnShockwave(p, 0x10b981, 3.2, 2.2));
+            this.renderUI(); this.renderRight();
+          });
+          document.getElementById('m3c-s3').addEventListener('click', () => {
+            this.ripStep = 3; this.ripMsg = 'Vòng 2: R3 báo LAN B (1h) → R1 tính 1+1=2h > 1h → Giữ đường cũ! Hội tụ!';
+            this.renderUI(); this.renderRight();
+          });
+          document.getElementById('m3c-cut').addEventListener('click', () => {
+            this.ripCut = !this.ripCut;
+            this.routers.R1.userData.setPortUp('G0/1', !this.ripCut); this.routers.R2.userData.setPortUp('G0/0', !this.ripCut);
+            this.cables.r12.material.color.setHex(this.ripCut ? 0xef4444 : 0x2563eb); this.cables.r12.userData.baseColor = this.ripCut ? 0xef4444 : 0x2563eb;
+            if (this.ripCut) {
+              spawnShockwave(r1, 0xef4444, 3.5, 2.5);
+              this.ripMsg = '✂️ Route Poisoning: 16 hops (∞)! R1 tự động học vòng qua R3 (2 hops, G0/2)!';
+            } else { this.ripMsg = '🔧 Đã nối cáp! R1 quay về tuyến 1 hop qua R2 (G0/1).'; }
+            this.renderUI(); this.renderRight();
+          });
+          document.getElementById('m3c-go').addEventListener('click', () => {
+            const path = this.ripCut ? [r1, r3, r2] : [r1, r2];
+            const m = createPacketMesh(this.ripCut ? 0x10b981 : 0x2563eb, 0.4); moduleGroup.add(m);
+            this.packets.push({ m, l: create3DLabel(this.ripCut?'🔄 Qua R3 (2h)':'Thẳng (1h)', m, this.ripCut?'badge-green':'badge-blue', new THREE.Vector3(0,0.5,0)), path, seg: 0, t: 0, spd: 1.2 });
+          });
+        } else {
+          const fire = (i) => {
+            const path = [new THREE.Vector3(-7.8,0.7,0.6), ...this.hopPts.slice(0, i+1).map(p=>p.clone().setY(0.7))];
+            const m = createPacketMesh(0x06b6d4, 0.34); moduleGroup.add(m);
+            const l = create3DLabel(`TTL=${i+1}`, m, 'badge-cyan', new THREE.Vector3(0,0.45,0));
+            this.packets.push({ m, l, path, seg: 0, t: 0, spd: 2.4, onHop: (s) => { l.el.textContent = (i+1-s)>0 ? `TTL=${i+1-s}` : 'TTL: 0 💥'; }, onDone: () => {
+              spawnShockwave(path[path.length-1], i===7?0x10b981:0xf97316, 1.3, 3);
+              if (!this.traceLog.includes(i)) { this.traceLog.push(i); this.renderRight(); }
+            }});
+          };
+          document.getElementById('m3d-1').addEventListener('click', () => { fire(this.traceIdx); this.traceIdx = (this.traceIdx + 1) % 8; });
+          document.getElementById('m3d-all').addEventListener('click', () => { clearAllTimers(); this.traceLog = []; this.renderRight(); for (let i=0;i<8;i++) schedule(() => fire(i), i * 850); });
+        }
+      },
+
+      renderRight() {
+        if (this.sub === '3d') {
+          rightPanel.innerHTML = `<div class="bg-slate-900 text-slate-100 rounded-xl p-2.5 font-mono text-[10px] space-y-0.5"><div class="text-emerald-400 font-bold">C:\\&gt; tracert 8.8.8.8</div>${this.traceLog.sort((a,b)=>a-b).map(i=>`<div class="text-emerald-300">${this.hops[i].no} &nbsp; ${this.hops[i].rtt} &nbsp; ${this.hops[i].ip}</div>`).join('')||'<div class="text-slate-400 italic">Đang chờ bắn Probe...</div>'}</div>`;
+          return;
+        }
+        const rows = this.sub === '3a' ? this.getRows3A() : (this.sub === '3b' ? this.getRows3B() : this.getRows3C());
+        const rSwitch = this.sub === '3b'
+          ? `<div class="flex gap-1">${['R1','R2'].map(r=>`<button data-r="${r}" class="m3-vr px-2 py-0.5 rounded text-[10px] font-bold ${this.viewR3b===r?'bg-blue-600 text-white':'bg-slate-100'}">${r}</button>`).join('')}</div>`
+          : (this.sub === '3c' ? `<div class="flex gap-1">${['R1','R2','R3'].map(r=>`<button data-r="${r}" class="m3-vr px-2 py-0.5 rounded text-[10px] font-bold ${this.viewR3c===r?'bg-blue-600 text-white':'bg-slate-100'}">${r}</button>`).join('')}</div>` : '');
+
+        const tableHtml = this.cliMode
+          ? `<div class="bg-slate-900 text-emerald-300 font-mono text-[9.5px] p-2 rounded-xl space-y-0.5 overflow-x-auto"><div class="text-white font-bold">Router# show ip route</div>${rows.map(r=>`<div><b>${r.c}</b> ${r.net} ${r.nh==='Trực tiếp'?'is directly connected':'via '+r.nh}, ${r.exit.replace('G','GigabitEthernet')}</div>`).join('')}</div>`
+          : `<div class="overflow-x-auto border rounded-xl"><table class="w-full text-[9.5px] font-mono text-left"><thead class="bg-slate-100"><tr><th class="p-1">C</th><th class="p-1">Mạng đích</th>${this.sub==='3c'?'<th class="p-1">H</th>':''}<th class="p-1">Next-hop</th><th class="p-1">Cổng ra</th></tr></thead><tbody class="divide-y">${rows.map((r,i)=>`<tr data-i="${i}" class="rt-row ${this.winRow===i?'rt-win':(this.scanRow===i?'rt-scan':'')}"><td class="p-1 font-bold ${r.c==='C'?'text-emerald-700':(r.c==='S'?'text-orange-600':'text-blue-700')}">${r.c}</td><td class="p-1">${r.net}</td>${this.sub==='3c'?`<td class="p-1 font-bold">${r.hop}</td>`:''}<td class="p-1">${r.nh}</td><td class="p-1 font-bold text-cyan-700">${r.exit}</td></tr>`).join('')}</tbody></table></div>`;
+
+        rightPanel.innerHTML = `
+          <div class="flex justify-between items-center border-b pb-1.5">
+            <h3 class="text-xs font-extrabold uppercase text-slate-800">📋 Bảng định tuyến</h3>
+            <div class="flex items-center gap-1">${rSwitch}<button id="m3-cli" class="px-1.5 py-0.5 rounded text-[9.5px] font-bold border ${this.cliMode?'bg-slate-800 text-white':'bg-slate-50'}">💻 CLI</button></div>
+          </div>
+          ${this.sub==='3c'?`<div class="p-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[10px] font-semibold">${this.ripMsg}</div>`:''}
+          ${tableHtml}
+          <div class="p-2 rounded-xl bg-blue-50/70 border border-blue-200 text-[10px] space-y-1">
+            <button id="m3-gtog" class="w-full text-left font-extrabold text-blue-800 flex justify-between"><span>🧭 Hướng dẫn đọc (Packet Tracer)</span><span>${this.guideOpen?'▲':'▼'}</span></button>
+            ${this.guideOpen ? `<div class="space-y-0.5 text-slate-700">
+              <div>🟢 <b>C (Connected):</b> Mạng cắm trực tiếp → không cần Next-hop.</div>
+              <div>📤 <b>Cổng ra (Cyan):</b> Cổng nằm trên <b>CHÍNH</b> Router đang đứng.</div>
+              <div>👉 <b>Next-hop (Cam):</b> IP cổng Router <b>HÀNG XÓM</b> bên kia dây.</div>
+              <div class="text-slate-500 italic">💡 Di chuột lên dòng bảng để tô sáng trên hình 3D!</div>
+            </div>` : ''}
+          </div>`;
+
+        document.getElementById('m3-cli').addEventListener('click', () => { this.cliMode = !this.cliMode; this.renderRight(); });
+        document.getElementById('m3-gtog').addEventListener('click', () => { this.guideOpen = !this.guideOpen; this.renderRight(); });
+        rightPanel.querySelectorAll('.m3-vr').forEach(b => b.addEventListener('click', () => {
+          if (this.sub === '3b') this.viewR3b = b.dataset.r; else this.viewR3c = b.dataset.r;
+          this.clearAllPortHighlights(); this.renderRight();
+        }));
+        rightPanel.querySelectorAll('.rt-row').forEach(tr => {
+          tr.addEventListener('mouseenter', () => this.highlightRouteRow(rows[+tr.dataset.i]));
+          tr.addEventListener('mouseleave', () => this.clearAllPortHighlights());
+          tr.addEventListener('click', () => this.highlightRouteRow(rows[+tr.dataset.i]));
+        });
+      },
+
+      update(dt) {
+        for (let i = this.packets.length - 1; i >= 0; i--) {
+          const p = this.packets[i]; p.t += dt * (p.spd || 1.4);
+          if (p.t >= 1) {
+            p.t = 0; p.seg++; if (p.onHop) p.onHop(p.seg);
+            if (p.seg >= p.path.length - 1) { moduleGroup.remove(p.m); if (p.l) remove3DLabel(p.l); this.packets.splice(i, 1); if (p.onDone) p.onDone(); continue; }
+          }
+          p.m.position.lerpVectors(p.path[p.seg], p.path[p.seg + 1], p.t);
+        }
+      },
+      cleanup() { this.packets = []; this.routers = {}; this.cables = {}; }
+    };
+
+    /*************************************************************************
+     * MODULE 4: DHCP (DORA), NAT/PAT & IPv4 vs IPv6
+     *************************************************************************/
+    const Module4 = {
+      sub: '4a', doraStep: 0, natMap: {}, packets: [], v6Step: 0, lapD: null, lapDLbl: null,
+
+      getCameraPreset() { return { pos: new THREE.Vector3(0, 7.6, 18.8), target: new THREE.Vector3(0, 1.0, 0) }; },
+
+      init() { this.doraStep = 0; this.natMap = {}; this.v6Step = 0; this.buildSub(); this.renderUI(); this.renderRight(); },
+
+      buildSub() {
+        clearAllTimers(); disposeModuleGroup(); clearAllLabels(); this.packets = [];
+        if (this.sub === '4a') {
+          this.doraStep = 0;
+          this.lapD = createLaptop(-5.6, 0, 0, null, 0xcbd5e1); this.lapD.scale.setScalar(0.8); moduleGroup.add(this.lapD);
+          this.lapDLbl = create3DLabel('Laptop SV<br>IP: 0.0.0.0', new THREE.Vector3(-5.6, 2.0, 0), 'badge-slate');
+          moduleGroup.add(createAPMesh(0, 0, 0)); create3DLabel('Wi-Fi AP', new THREE.Vector3(0, 1.2, 0));
+          moduleGroup.add(createSimpleRouter(5.6, 0, 0, null, 0x2563eb)); create3DLabel('DHCP Server<br>192.168.10.1', new THREE.Vector3(5.6, 1.7, 0), 'badge-blue');
+          moduleGroup.add(createDashedLine(new THREE.Vector3(-4.8,0.4,0), new THREE.Vector3(-0.6,0.4,0), 0x2563eb));
+          moduleGroup.add(createCable(new THREE.Vector3(0.6,0.4,0), new THREE.Vector3(4.8,0.4,0)));
+          setLiveMessage('4A (DHCP DORA): Bấm từng bước D → O → R → A!', 'blue');
+        } else if (this.sub === '4b') {
+          moduleGroup.add(createLaptop(-6.2, 0, -2.1)).scale.setScalar(0.6); create3DLabel('A (.34:53124)', new THREE.Vector3(-6.2, 1.6, -2.1), 'badge-blue');
+          moduleGroup.add(createLaptop(-6.2, 0, 0)).scale.setScalar(0.6); create3DLabel('B (.35:53125)', new THREE.Vector3(-6.2, 1.6, 0), 'badge-orange');
+          moduleGroup.add(createSmartphone(-6.2, 0, 2.1)); create3DLabel('C (.36:53126)', new THREE.Vector3(-6.2, 1.6, 2.1), 'badge-purple');
+          moduleGroup.add(createSwitchMesh(-3.2, 0, 0));
+          const r = createRouterWithPorts(0, 0, 0, 'Router DNU', [
+            { id: 'G0/0', ip: '192.168.10.1', angle: Math.PI }, { id: 'G0/1', ip: '198.51.100.8', angle: 0 }
+          ], null, 0xf97316);
+          r.userData.setDetailedLabels(true); moduleGroup.add(r);
+          create3DLabel('NAT/PAT', new THREE.Vector3(0, 1.85, 0), 'badge-orange');
+          moduleGroup.add(createServerRack(6.0, 0, 0)).scale.setScalar(0.75); create3DLabel('Server<br>203.0.113.50:80', new THREE.Vector3(6.0, 2.7, 0));
+          [-2.1, 0, 2.1].forEach(z => moduleGroup.add(createCable(new THREE.Vector3(-5.5,0.3,z), new THREE.Vector3(-3.2,0.3,0), 0x10b981)));
+          moduleGroup.add(createCable(new THREE.Vector3(-2.4,0.3,0), r.userData.ports['G0/0'].anchor, 0x10b981));
+          moduleGroup.add(createCable(r.userData.ports['G0/1'].anchor, new THREE.Vector3(5.2,0.3,0), 0x8b5cf6));
+          setLiveMessage('4B (NAT/PAT): Bấm gửi từ A, B hoặc C để xem đổi nhãn IP:Port!', 'orange');
+        } else {
+          moduleGroup.add(createZoneFloor(3.6, 3.6, -4.4, 0, 0xfee2e2, 0xef4444));
+          create3DLabel('IPv4 (32-bit)<br>2³² ≈ 4,3 tỷ địa chỉ', new THREE.Vector3(-4.4, 2.1, 0), 'badge-red');
+          moduleGroup.add(createZoneFloor(9.6, 7.6, 3.4, 0, 0xd1fae5, 0x10b981));
+          create3DLabel('IPv6 (128-bit)<br>2¹²⁸ ≈ 3,4 × 10³⁸ địa chỉ', new THREE.Vector3(3.4, 2.1, 0), 'badge-green');
+          for (let i=0;i<9;i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.65,0.35,0.45), new THREE.MeshStandardMaterial({color:0xef4444})); m.position.set(-5.3+(i%3)*0.9,0.2,-0.9+Math.floor(i/3)*0.9); moduleGroup.add(m); }
+          for (let i=0;i<36;i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.3,0.38), new THREE.MeshStandardMaterial({color:0x10b981})); m.position.set(-0.2+(i%6)*1.2,0.18,-2.6+Math.floor(i/6)*1.0); moduleGroup.add(m); }
+          setLiveMessage('4C (IPv4 vs IPv6): Thử nút rút gọn địa chỉ IPv6 2 bước!', 'green');
+        }
+      },
+
+      runDora(s) {
+        this.doraStep = s;
+        const l = new THREE.Vector3(-5.6,0.7,0), r = new THREE.Vector3(5.6,0.7,0);
+        if (s === 1) { spawnShockwave(l, 0xf97316, 11, 2.8); setLiveMessage('D – Discover (Broadcast 255.255.255.255): Xin cấp IP!', 'orange'); }
+        else if (s === 2) { const m = createPacketMesh(0x2563eb,0.35); moduleGroup.add(m); this.packets.push({m,l:create3DLabel('Offer .34',m,'badge-blue',new THREE.Vector3(0,0.5,0)),path:[r,l],seg:0,t:0,spd:1.1}); }
+        else if (s === 3) { const m = createPacketMesh(0x8b5cf6,0.35); moduleGroup.add(m); this.packets.push({m,l:create3DLabel('Request .34',m,'badge-purple',new THREE.Vector3(0,0.5,0)),path:[l,r],seg:0,t:0,spd:1.1}); }
+        else if (s === 4) { const m = createPacketMesh(0x10b981,0.35); moduleGroup.add(m); this.packets.push({m,l:create3DLabel('ACK ✓',m,'badge-green',new THREE.Vector3(0,0.5,0)),path:[r,l],seg:0,t:0,spd:1.1,onDone:()=>{ this.lapD.userData.screenMat.color.setHex(0x10b981); this.lapDLbl.el.className='label-3d badge-green'; this.lapDLbl.el.innerHTML='✅ 192.168.10.34/26'; }}); }
+        this.renderUI(); this.renderRight();
+      },
+
+      sendNat(d) {
+        const c = { A:{z:-2.1,pr:'.34:53124',pu:'198.51.100.8:41001',col:0x2563eb,bg:'badge-blue'}, B:{z:0,pr:'.35:53125',pu:'198.51.100.8:41002',col:0xf97316,bg:'badge-orange'}, C:{z:2.1,pr:'.36:53126',pu:'198.51.100.8:41003',col:0x8b5cf6,bg:'badge-purple'} }[d];
+        this.natMap[d] = c; this.renderRight();
+        const m = createPacketMesh(c.col, 0.36); moduleGroup.add(m);
+        const l = create3DLabel(c.pr, m, c.bg, new THREE.Vector3(0,0.5,0));
+        const p0 = new THREE.Vector3(-6.2,0.7,c.z), sw = new THREE.Vector3(-3.2,0.5,0), gw = new THREE.Vector3(0,0.7,0), srv = new THREE.Vector3(6,0.7,0);
+        this.packets.push({ m, l, path: [p0, sw, gw, srv, gw, sw, p0], seg: 0, t: 0, spd: 1.2, onHop: (s) => {
+          if (s === 2) { l.el.textContent = c.pu; spawnShockwave(gw, 0xf97316, 1.4, 3); }
+          if (s === 3) l.el.textContent = `↩ ${c.pu}`;
+          if (s === 4) { l.el.textContent = `↩ ${c.pr}`; spawnShockwave(gw, 0x10b981, 1.4, 3); }
+        }});
+      },
+
+      renderUI() {
+        const tabs = `<div class="grid grid-cols-3 gap-1 border-b pb-2">${[['4a','4A. DORA'],['4b','4B. NAT'],['4c','4C. IPv6']].map(([k,v])=>`<button data-s="${k}" class="sub-btn py-1.5 rounded-lg text-[10px] font-bold border ${this.sub===k?'active':'bg-white'}">${v}</button>`).join('')}</div>`;
+        let b = '';
+        if (this.sub === '4a') b = `${['1. Discover','2. Offer (.34)','3. Request','4. ACK'].map((t,i)=>`<button data-i="${i+1}" class="m4-d w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-bold border ${this.doraStep===i+1?'bg-blue-600 text-white':'bg-slate-50'}">${t}</button>`).join('')}`;
+        else if (this.sub === '4b') b = `<div class="grid grid-cols-3 gap-1">${['A','B','C'].map(d=>`<button data-d="${d}" class="m4-n py-2 rounded-xl bg-slate-100 hover:bg-blue-100 text-xs font-bold">Gửi ${d}</button>`).join('')}</div>`;
+        else b = `<button id="m4-v6" class="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold">⏭️ Rút gọn IPv6 (${this.v6Step}/2)</button>`;
+        controlPanel.innerHTML = tabs + b;
+        controlPanel.querySelectorAll('.sub-btn').forEach(btn => btn.addEventListener('click', () => { this.sub = btn.dataset.s; this.buildSub(); this.renderUI(); this.renderRight(); }));
+        controlPanel.querySelectorAll('.m4-d').forEach(btn => btn.addEventListener('click', () => this.runDora(+btn.dataset.i)));
+        controlPanel.querySelectorAll('.m4-n').forEach(btn => btn.addEventListener('click', () => this.sendNat(btn.dataset.d)));
+        const v6 = document.getElementById('m4-v6'); if (v6) v6.addEventListener('click', () => { this.v6Step = (this.v6Step + 1) % 3; this.renderUI(); this.renderRight(); });
+      },
+
+      renderRight() {
+        if (this.sub === '4a') rightPanel.innerHTML = `<h3 class="text-xs font-extrabold uppercase border-b pb-1.5">⚙️ Cấu hình Laptop</h3><div class="p-2.5 rounded-xl bg-emerald-50 border font-mono text-[10.5px] space-y-0.5"><div>IP: <b>${this.doraStep===4?'192.168.10.34':'0.0.0.0'}</b></div><div>Mask: <b>${this.doraStep===4?'255.255.255.192 (/26)':'-'}</b></div><div>GW: <b>${this.doraStep===4?'192.168.10.1':'-'}</b> | DNS: <b>${this.doraStep===4?'8.8.8.8':'-'}</b></div></div>`;
+        else if (this.sub === '4b') rightPanel.innerHTML = `<h3 class="text-xs font-extrabold uppercase border-b pb-1.5">🔄 Bảng ánh xạ NAT/PAT</h3><div class="space-y-1 font-mono text-[10px]">${Object.values(this.natMap).map(r=>`<div class="p-1.5 rounded-lg bg-orange-50 border flex justify-between"><span>${r.pr}</span><span>↔</span><b class="text-orange-700">${r.pu}</b></div>`).join('')||'<div class="text-slate-400 text-center py-2 font-sans">Chưa có phiên nào.</div>'}</div>`;
+        else rightPanel.innerHTML = `<h3 class="text-xs font-extrabold uppercase border-b pb-1.5">✂️ Rút gọn IPv6</h3><div class="space-y-1.5 font-mono text-[10px]">${['2001:0db8:0000:0000:0000:0000:0000:0001','2001:db8:0:0:0:0:0:1 (Bỏ số 0 đầu)','2001:db8::1 (Gộp chuỗi 0 → ::)'].map((f,i)=>`<div class="p-2 rounded-lg border break-all ${this.v6Step===i?'bg-emerald-100 border-emerald-500 font-bold':'bg-slate-50 text-slate-500'}">${i}. ${f}</div>`).join('')}</div>`;
+      },
+
+      update(dt) {
+        for (let i = this.packets.length - 1; i >= 0; i--) {
+          const p = this.packets[i]; p.t += dt * p.spd;
+          if (p.t >= 1) { p.t = 0; p.seg++; if (p.onHop) p.onHop(p.seg); if (p.seg >= p.path.length - 1) { moduleGroup.remove(p.m); remove3DLabel(p.l); this.packets.splice(i, 1); if (p.onDone) p.onDone(); continue; } }
+          p.m.position.lerpVectors(p.path[p.seg], p.path[p.seg + 1], p.t);
+        }
+      },
+      cleanup() { this.packets = []; }
+    };
+
+    /*************************************************************************
+     * MODULE 5: TỔNG HỢP 7 BƯỚC & TEASER BÀI 5 (ARP)
+     *************************************************************************/
+    const Module5 = {
+      step: 0, arpMode: false, pkt: null, pktLbl: null, qLbl: null, pts: [],
+
+      getCameraPreset() { return { pos: new THREE.Vector3(0, 8.2, 22.0), target: new THREE.Vector3(0, 1.0, 0) }; },
+
+      init() {
+        this.step = 0; this.arpMode = false; this.pkt = null;
+        moduleGroup.add(createZoneFloor(7.2, 3.6, -6.0, 0, 0xdbeafe, 0x2563eb)); create3DLabel('1. Mạng DNU', new THREE.Vector3(-6.0, 0.2, 2.2), 'badge-blue');
+        moduleGroup.add(createZoneFloor(2.6, 3.2, -0.6, 0, 0xffedd5, 0xf97316)); create3DLabel('2. ISP', new THREE.Vector3(-0.6, 0.2, 2.0), 'badge-orange');
+        moduleGroup.add(createZoneFloor(4.2, 3.4, 3.2, 0, 0xd1fae5, 0x10b981)); create3DLabel('3. Internet Core', new THREE.Vector3(3.2, 0.2, 2.1), 'badge-green');
+        moduleGroup.add(createZoneFloor(2.8, 3.2, 7.6, 0, 0xe0e7ff, 0x8b5cf6)); create3DLabel('4. Facebook', new THREE.Vector3(7.6, 0.2, 2.0), 'badge-purple');
+
+        moduleGroup.add(createLaptop(-8.6, 0, 0)).scale.setScalar(0.6); create3DLabel('Laptop .34', new THREE.Vector3(-8.6, 1.5, 0));
+        moduleGroup.add(createSwitchMesh(-5.8, 0, 0)).scale.setScalar(0.6); create3DLabel('Switch', new THREE.Vector3(-5.8, 1.1, 0));
+        moduleGroup.add(createRouterWithPorts(-3.2, 0, 0, 'R_DNU', [{ id: 'G0/0', ip: '.10.1', angle: Math.PI }, { id: 'G0/1', ip: '198.51.100.8', angle: 0 }])).scale.setScalar(0.65);
+        moduleGroup.add(createSimpleRouter(-0.6, 0, 0, null, 0x0284c7)).scale.setScalar(0.6);
+        moduleGroup.add(createSimpleRouter(2.2, 0, -0.5)).scale.setScalar(0.45);
+        moduleGroup.add(createSimpleRouter(4.0, 0, 0.5)).scale.setScalar(0.45);
+        moduleGroup.add(createServerRack(7.6, 0, 0)).scale.setScalar(0.7); create3DLabel('203.0.113.50:443', new THREE.Vector3(7.6, 2.6, 0), 'badge-purple');
+
+        this.pts = [
+          new THREE.Vector3(-8.6,0.7,0), new THREE.Vector3(-8.6,1.1,0), new THREE.Vector3(-8.6,0.7,0),
+          new THREE.Vector3(-5.8,0.7,0), new THREE.Vector3(-3.2,0.7,0), new THREE.Vector3(7.6,0.7,0), new THREE.Vector3(-8.6,0.7,0)
+        ];
+        this.qLbl = create3DLabel('ARP? Ai là 192.168.10.1?<br><span class="text-emerald-200">Reply: AA:BB:CC:00:01:01</span>', new THREE.Vector3(-5.8, 2.1, 0), 'badge-orange');
+        this.qLbl.visible = false;
+
+        this.renderUI(); this.renderRight();
+        setLiveMessage('Tổng hợp: Chạy 7 bước end-to-end hoặc bấm "🔮 Teaser Bài 5"!', 'blue');
+      },
+
+      setStep(s) {
+        this.step = s;
+        if (s === 0) { if (this.pkt) { moduleGroup.remove(this.pkt); remove3DLabel(this.pktLbl); this.pkt = null; } this.renderUI(); this.renderRight(); return; }
+        if (!this.pkt) { this.pkt = createPacketMesh(0x2563eb, 0.42); moduleGroup.add(this.pkt); this.pktLbl = create3DLabel('Req', this.pkt, 'badge-blue', new THREE.Vector3(0,0.55,0)); }
+        const msgs = ['', '1. DHCP cấp IP .34/26, GW .1, DNS 8.8.8.8.', '2. DNS hỏi facebook.com → 203.0.113.50.', '3. Đóng gói HTTPS + TCP 53124→443 + IP.', '4. Khác subnet → gửi tới GW 192.168.10.1.', '5. Router DNU tra bảng + NAT/PAT (→ 198.51.100.8:41001).', '6. Qua Internet Core → tới Facebook 203.0.113.50:443.', '7. ↩ Response & Reverse NAT về đúng Laptop .34!'];
+        this.pkt.userData.target = this.pts[s - 1].clone();
+        this.pkt.material.color.setHex(s === 7 ? 0x10b981 : (s >= 5 ? 0xf97316 : 0x2563eb));
+        this.pktLbl.el.textContent = s === 7 ? '↩ Response' : (s >= 5 ? 'Sau NAT' : 'Trước NAT');
+        setLiveMessage(msgs[s], s === 7 ? 'green' : (s >= 5 ? 'orange' : 'blue'));
+        this.renderUI(); this.renderRight();
+      },
+
+      renderUI() {
+        controlPanel.innerHTML = `
+          <div class="flex justify-between items-center border-b pb-2"><h2 class="text-sm font-extrabold">Tổng hợp &amp; Bài 5</h2><span class="text-[10px] font-bold bg-slate-100 px-2 rounded">${this.step}/7</span></div>
+          <div class="flex gap-1.5">
+            <button id="m5-auto" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold">▶️ Chạy tự động</button>
+            <button id="m5-next" class="px-2.5 py-2 rounded-xl bg-blue-100 text-blue-800 text-xs font-bold">⏭️</button>
+            <button id="m5-rst" class="px-2.5 py-2 rounded-xl bg-slate-100 text-xs font-bold">↺</button>
+          </div>
+          <button id="m5-arp" class="w-full py-2.5 rounded-xl border text-xs font-bold ${this.arpMode?'bg-orange-500 text-white':'bg-orange-50 text-orange-800 border-orange-200'}">🔮 ${this.arpMode?'Quay lại toàn cảnh':'Teaser Bài 5: ARP Request'}</button>
+          ${this.arpMode ? `<div class="flex flex-wrap gap-1 justify-center">${['MAC','ARP','Ethernet','Switch','Wi-Fi'].map(k=>`<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold">${k}</span>`).join('')}</div>` : ''}`;
+        document.getElementById('m5-next').addEventListener('click', () => { clearAllTimers(); this.setStep(this.step < 7 ? this.step + 1 : 1); });
+        document.getElementById('m5-auto').addEventListener('click', () => { clearAllTimers(); for (let i=1;i<=7;i++) schedule(() => this.setStep(i), (i-1)*1050); });
+        document.getElementById('m5-rst').addEventListener('click', () => { clearAllTimers(); this.setStep(0); });
+        document.getElementById('m5-arp').addEventListener('click', () => {
+          this.arpMode = !this.arpMode; this.qLbl.visible = this.arpMode;
+          if (this.arpMode) { moveCameraSmooth(new THREE.Vector3(-5.8, 3.2, 7.6), new THREE.Vector3(-5.8, 0.8, 0)); spawnShockwave(new THREE.Vector3(-8.6, 0.2, 0), 0xf97316, 6.2, 2.2); }
+          else { const p = this.getCameraPreset(); moveCameraSmooth(p.pos, p.target); }
+          this.renderUI();
+        });
+      },
+
+      renderRight() {
+        const s = this.step, after = s >= 5 && s <= 6, resp = s === 7;
+        rightPanel.innerHTML = `
+          <h3 class="text-xs font-extrabold uppercase border-b pb-1.5">📊 Header Evolution</h3>
+          <div class="p-2.5 rounded-xl border font-mono text-[10px] space-y-1 ${resp?'bg-emerald-50 border-emerald-300':(after?'bg-orange-50 border-orange-300':'bg-blue-50 border-blue-200')}">
+            <div><b>Src IP:Port:</b> ${resp?'203.0.113.50:443':(after?'198.51.100.8:41001':'192.168.10.34:53124')}</div>
+            <div><b>Dst IP:Port:</b> ${resp?'192.168.10.34:53124':'203.0.113.50:443'}</div>
+            <div><b>Trạng thái:</b> ${resp?'Reverse NAT ✓':(after?'Đã NAT/PAT':'Trong LAN DNU')}</div>
+          </div>`;
+      },
+
+      update(dt) { if (this.pkt && this.pkt.userData.target) this.pkt.position.lerp(this.pkt.userData.target, Math.min(1, dt * 4.5)); },
+      cleanup() { this.pkt = null; }
+    };
+
+    /*************************************************************************
+     * 4. MODULE SWITCHER & MAIN ANIMATION LOOP
+     *************************************************************************/
+    const MODULES = { 0: Module0, 1: Module1, 2: Module2, 3: Module3, 4: Module4, 5: Module5 };
+
+    function switchModule(id, showGuide = true) {
+      clearAllTimers();
+      if (activeModule && activeModule.cleanup) activeModule.cleanup();
+      disposeModuleGroup(); clearAllLabels(); objTooltip.classList.add('hidden');
+      activeModuleId = id; activeModule = MODULES[id];
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', +b.dataset.mod === id));
+      const p = activeModule.getCameraPreset();
+      defaultCamPos.copy(p.pos); defaultCamTarget.copy(p.target);
+      moveCameraSmooth(defaultCamPos, defaultCamTarget);
+      activeModule.init();
+      if (showGuide && autoShowGuide) openGuide(id);
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchModule(+b.dataset.mod, true)));
+    document.getElementById('btn-pause').addEventListener('click', (e) => {
+      isPaused = !isPaused;
+      e.currentTarget.textContent = isPaused ? '▶️' : '⏸️';
+      setLiveMessage(isPaused ? '⏸️ Đã tạm dừng.' : '▶️ Đã tiếp tục.', 'orange');
+    });
+    document.getElementById('btn-reset-cam').addEventListener('click', () => moveCameraSmooth(defaultCamPos, defaultCamTarget));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(clock.getDelta(), 0.05);
+      const dt = isPaused ? 0 : rawDt * speedMultiplier;
+      const elapsed = clock.elapsedTime;
+
+      // Update scheduled tasks
+      if (dt > 0 && scheduledTasks.length > 0) {
+        for (let i = scheduledTasks.length - 1; i >= 0; i--) {
+          scheduledTasks[i].remaining -= dt;
+          if (scheduledTasks[i].remaining <= 0) {
+            const fn = scheduledTasks[i].fn;
+            scheduledTasks.splice(i, 1);
+            fn();
+          }
+        }
+      }
+
+      if (camLerpActive) {
+        camera.position.lerp(camLerpPos, Math.min(1, rawDt * 6));
+        controls.target.lerp(camLerpTarget, Math.min(1, rawDt * 6));
+        if (camera.position.distanceTo(camLerpPos) < 0.05 && controls.target.distanceTo(camLerpTarget) < 0.05) camLerpActive = false;
+      }
+      controls.update();
+
+      // Switch LEDs
+      for (let i = 0; i < switchLedMeshes.length; i++) {
+        switchLedMeshes[i].material.color.setHex(Math.sin(elapsed * 5 + switchLedMeshes[i].userData.phase) > 0 ? 0x10b981 : 0x064e3b);
+      }
+
+      // Pulse highlight rings on Router ports
+      const s = 1 + Math.sin(elapsed * 6) * 0.14;
+      for (let i = 0; i < pulseRings.length; i++) {
+        if (pulseRings[i].visible) pulseRings[i].scale.setScalar(s);
+      }
+
+      // Shockwaves
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.radius += dt * sw.speed * 2.5;
+        sw.mesh.scale.setScalar(sw.radius);
+        sw.mesh.material.opacity = Math.max(0, 1 - sw.radius / sw.maxRadius);
+        if (sw.radius >= sw.maxRadius) { moduleGroup.remove(sw.mesh); shockwaves.splice(i, 1); }
+      }
+
+      if (dt > 0 && activeModule && activeModule.update) activeModule.update(dt, elapsed);
+      updateLabels();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () { switchModule(0, true); animate(); };
+  </script>
+</body>
+</html>
